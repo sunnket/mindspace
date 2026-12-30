@@ -2,10 +2,20 @@ import { create } from 'zustand';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { pullCloudToLocal, migrateGuestData } from '@/lib/syncService';
-import { normalizeEmail, saveLastAuthEmail, type AuthErrorLike } from '@/lib/authErrors';
+import {
+  normalizeEmail,
+  parseAuthHashFeedback,
+  saveLastAuthEmail,
+  type AuthErrorLike,
+} from '@/lib/authErrors';
 
 interface AuthActionResult {
   error: AuthErrorLike | null;
+}
+
+interface AuthPromptState {
+  mode: 'signin' | 'forgot' | 'update-password';
+  errorMessage?: string;
 }
 
 interface AuthState {
@@ -13,6 +23,8 @@ interface AuthState {
   session: Session | null;
   loading: boolean;
   initialized: boolean;
+  authPrompt: AuthPromptState | null;
+  clearAuthPrompt: () => void;
   setSession: (session: Session | null) => void;
   initializeAuth: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
@@ -71,6 +83,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   loading: true,
   initialized: false,
+  authPrompt: null,
+  clearAuthPrompt: () => set({ authPrompt: null }),
 
   setSession: (session) => {
     set({
@@ -89,6 +103,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     try {
+      const hashFeedback = parseAuthHashFeedback();
+      if (hashFeedback.errorMessage) {
+        set({
+          authPrompt: { mode: 'forgot', errorMessage: hashFeedback.errorMessage },
+        });
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } else if (hashFeedback.isRecovery) {
+        set({ authPrompt: { mode: 'update-password' } });
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       set({
         session,
@@ -104,7 +128,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           loading: false,
         });
 
+        if (event === 'PASSWORD_RECOVERY') {
+          set({ authPrompt: { mode: 'update-password' } });
+          return;
+        }
+
         if (newSession && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+          if (get().authPrompt?.mode === 'update-password') return;
           void syncUserWorkspace(newSession.user.id);
         } else if (event === 'SIGNED_OUT') {
           sessionStorage.clear();

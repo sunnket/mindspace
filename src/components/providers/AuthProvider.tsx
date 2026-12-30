@@ -6,9 +6,12 @@ import { useAuthStore } from '@/store/authStore';
 import AccessGate from './AccessGate';
 import Toaster from '@/components/ui/Toaster';
 import ConnectionWatcher from './ConnectionWatcher';
+import AuthModal from '@/components/ui/AuthModal';
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const initializeAuth = useAuthStore((s) => s.initializeAuth);
+  const authPrompt = useAuthStore((s) => s.authPrompt);
+  const clearAuthPrompt = useAuthStore((s) => s.clearAuthPrompt);
 
   useEffect(() => {
     initializeAuth();
@@ -37,6 +40,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           you are through the door cannot report it. */}
       <ConnectionWatcher />
       <Toaster />
+      <AuthModal
+        isOpen={Boolean(authPrompt)}
+        onClose={clearAuthPrompt}
+        initialMode={authPrompt?.mode ?? 'signin'}
+        initialError={authPrompt?.errorMessage}
+      />
     </MotionConfig>
   );
 }

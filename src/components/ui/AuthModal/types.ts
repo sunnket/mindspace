@@ -8,6 +8,7 @@ export interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: AuthModalInitialMode;
+  initialError?: string;
 }
 
 export interface AuthAlertProps {
