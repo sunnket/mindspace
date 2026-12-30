@@ -42,6 +42,11 @@ function getHeaderCopy(mode: AuthModalMode, unlocked: boolean): { title: string;
         title: 'Reset your password',
         subtitle: "Enter your email and we'll send a recovery link.",
       };
+    case 'verify-code':
+      return {
+        title: 'Enter recovery code',
+        subtitle: 'Paste the code from your reset email to set a new password right here.',
+      };
     case 'update-password':
       return {
         title: 'Set a new password',
@@ -62,6 +67,8 @@ function getSubmitLabel(mode: AuthModalMode, unlocked: boolean): string {
       return 'Send request';
     case 'forgot':
       return 'Send reset link';
+    case 'verify-code':
+      return 'Verify code';
     case 'update-password':
       return 'Update password';
   }
@@ -76,6 +83,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [accessKey, setAccessKey] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [reqName, setReqName] = useState('');
   const [reqReason, setReqReason] = useState('');
@@ -89,6 +97,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
     resendVerification,
     signUp,
     resetPassword,
+    verifyRecoveryCode,
     updatePassword,
   } = useAuthStore();
 
@@ -113,6 +122,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
       setSuccessMsg('');
       setLoading(false);
       setAccessKey('');
+      setRecoveryCode('');
       setUnlocked(false);
       setReqName('');
       setReqReason('');
@@ -250,7 +260,20 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
       } else if (mode === 'forgot') {
         const { error } = await resetPassword(normalized);
         if (error) showError(error);
-        else setSuccessMsg('Password reset link sent to your email!');
+        else setSuccessMsg('Password reset email sent! Check your inbox for the link or code.');
+      } else if (mode === 'verify-code') {
+        if (recoveryCode.trim().length < 6) {
+          setErrorState({ kind: 'unknown', message: 'Enter the 6-digit recovery code from your email.' });
+          return;
+        }
+        const { error } = await verifyRecoveryCode(normalized, recoveryCode);
+        if (error) {
+          showError(error);
+        } else {
+          setRecoveryCode('');
+          setSuccessMsg('Code verified! Choose your new password below.');
+          setMode('update-password');
+        }
       } else if (mode === 'update-password') {
         if (password.length < 6) {
           setErrorState({ kind: 'unknown', message: 'Password must be at least 6 characters.' });
@@ -290,6 +313,8 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
     signInWithMagicLink,
     signUp,
     resetPassword,
+    verifyRecoveryCode,
+    recoveryCode,
     updatePassword,
     onClose,
     showError,
@@ -510,6 +535,30 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
                 </>
               )}
 
+              {mode === 'verify-code' && (
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="auth-recovery-code"
+                    className="px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-muted)]"
+                  >
+                    Recovery code
+                  </label>
+                  <input
+                    id="auth-recovery-code"
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    spellCheck={false}
+                    value={recoveryCode}
+                    onChange={(event) => setRecoveryCode(event.target.value.replace(/\s+/g, ''))}
+                    placeholder="123456"
+                    disabled={loading}
+                    className="clay-inset w-full rounded-2xl px-4 py-3 text-center text-base font-semibold tracking-[0.28em] text-[var(--text-primary)] outline-none transition-all duration-200 ease-out placeholder:tracking-[0.2em] placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent)]/40 disabled:opacity-60"
+                  />
+                </div>
+              )}
+
               {showPassword && (
                 <PasswordField
                   id="auth-password"
@@ -574,6 +623,27 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
                   Email me a one-click sign-in link instead
                 </button>
               )}
+              {mode === 'forgot' && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => switchMode('verify-code')}
+                  className="mx-auto mt-0.5 cursor-pointer text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-200 ease-out hover:text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 disabled:opacity-50"
+                >
+                  Have a recovery code? Enter it here
+                </button>
+              )}
+
+              {mode === 'verify-code' && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => switchMode('forgot')}
+                  className="mx-auto mt-0.5 cursor-pointer text-[11px] font-medium text-[var(--text-tertiary)] transition-colors duration-200 ease-out hover:text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 disabled:opacity-50"
+                >
+                  Send a new reset email
+                </button>
+              )}
             </form>
 
             <div className="relative mt-5 text-center text-xs font-normal text-[var(--text-tertiary)]">
@@ -589,7 +659,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
                   </button>
                 </p>
               )}
-              {(mode === 'magic' || mode === 'forgot') && (
+              {(mode === 'magic' || mode === 'forgot' || mode === 'verify-code') && (
                 <p>
                   Prefer a password?{' '}
                   <button

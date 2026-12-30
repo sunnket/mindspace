@@ -1,6 +1,13 @@
 import type { AuthSuggestedMode } from '@/lib/authErrors';
 
-export type AuthModalMode = 'signin' | 'magic' | 'signup' | 'forgot' | 'update-password' | 'request';
+export type AuthModalMode =
+  | 'signin'
+  | 'magic'
+  | 'signup'
+  | 'forgot'
+  | 'verify-code'
+  | 'update-password'
+  | 'request';
 
 export type AuthModalInitialMode = 'signin' | 'signup' | 'forgot' | 'update-password';
 

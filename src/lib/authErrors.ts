@@ -34,20 +34,30 @@ export interface AuthHashFeedback {
   errorMessage?: string;
 }
 
+export function getAuthRedirectOrigin(): string {
+  if (typeof window !== 'undefined' && window.location.origin) {
+    return window.location.origin;
+  }
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, '');
+}
+
 /**
- * Reads Supabase auth redirect fragments (`#type=recovery`, `#error=...`)
- * before they are cleared so expired links and recovery flows open cleanly.
+ * Reads Supabase auth redirect fragments or query params (`#type=recovery`,
+ * `#error=...`, `?error=...`) before they are cleared so expired links and
+ * recovery flows open cleanly.
  */
 export function parseAuthHashFeedback(): AuthHashFeedback {
   if (typeof window === 'undefined') return { isRecovery: false };
   const rawHash = window.location.hash.replace(/^#/, '');
-  if (!rawHash) return { isRecovery: false };
+  const rawSearch = window.location.search.replace(/^\?/, '');
+  if (!rawHash && !rawSearch) return { isRecovery: false };
 
-  const params = new URLSearchParams(rawHash);
-  const type = params.get('type');
-  const error = params.get('error');
-  const errorCode = params.get('error_code');
-  const description = params.get('error_description');
+  const hashParams = new URLSearchParams(rawHash);
+  const queryParams = new URLSearchParams(rawSearch);
+  const type = hashParams.get('type') ?? queryParams.get('type');
+  const error = hashParams.get('error') ?? queryParams.get('error');
+  const errorCode = hashParams.get('error_code') ?? queryParams.get('error_code');
+  const description = hashParams.get('error_description') ?? queryParams.get('error_description');
 
   if (error || errorCode) {
     const isExpired =
