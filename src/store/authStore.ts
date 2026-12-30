@@ -3,6 +3,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { pullCloudToLocal, migrateGuestData } from '@/lib/syncService';
 import {
+  getAuthRedirectOrigin,
   normalizeEmail,
   parseAuthHashFeedback,
   saveLastAuthEmail,
@@ -33,6 +34,7 @@ interface AuthState {
   signUp: (email: string, password: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   resetPassword: (email: string, redirectTo?: string) => Promise<AuthActionResult>;
+  verifyRecoveryCode: (email: string, code: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
 }
 
@@ -44,6 +46,7 @@ const NOT_CONFIGURED_ERROR: AuthErrorLike = {
 
 const RELOAD_AFTER_SIGNIN_DELAY_MS = 550;
 let syncingUserId: string | null = null;
+let suppressRecoveryReload = false;
 
 function toAuthError(err: unknown): AuthErrorLike {
   if (err && typeof err === 'object' && 'message' in err) {
@@ -134,11 +137,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         if (newSession && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
-          if (get().authPrompt?.mode === 'update-password') return;
+          if (suppressRecoveryReload || get().authPrompt?.mode === 'update-password') return;
           void syncUserWorkspace(newSession.user.id);
         } else if (event === 'SIGNED_OUT') {
           sessionStorage.clear();
           syncingUserId = null;
+          suppressRecoveryReload = false;
         }
       });
     } catch (err) {
@@ -174,7 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { error } = await supabase.auth.signInWithOtp({
         email: cleanedEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/canvas`,
+          emailRedirectTo: getAuthRedirectOrigin(),
           // Keep invite-only enforcement intact: only existing accounts get links.
           shouldCreateUser: false,
         },
@@ -197,7 +201,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         type: 'signup',
         email: cleanedEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/canvas`,
+          emailRedirectTo: getAuthRedirectOrigin(),
         },
       });
       if (error) return { error: toAuthError(error) };
@@ -216,7 +220,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         email: cleanedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/canvas`,
+          emailRedirectTo: getAuthRedirectOrigin(),
         },
       });
       if (error) return { error: toAuthError(error) };
@@ -269,7 +273,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanedEmail, {
-        redirectTo: redirectTo || `${window.location.origin}/canvas`,
+        // Use the root origin so it matches Supabase's Site URL directly even
+        // when subpath wildcards (/**) haven't been added to Redirect URLs.
+        redirectTo: redirectTo || getAuthRedirectOrigin(),
       });
       if (error) return { error: toAuthError(error) };
 
@@ -280,11 +286,36 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  verifyRecoveryCode: async (email, code) => {
+    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
+    const cleanedEmail = normalizeEmail(email);
+    const cleanedCode = code.trim();
+
+    suppressRecoveryReload = true;
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: cleanedEmail,
+        token: cleanedCode,
+        type: 'recovery',
+      });
+      if (error) {
+        suppressRecoveryReload = false;
+        return { error: toAuthError(error) };
+      }
+      set({ session: data.session, user: data.user, loading: false });
+      return { error: null };
+    } catch (err) {
+      suppressRecoveryReload = false;
+      return { error: toAuthError(err) };
+    }
+  },
+
   updatePassword: async (password) => {
     if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
 
     try {
       const { error } = await supabase.auth.updateUser({ password });
+      if (!error) suppressRecoveryReload = false;
       return { error: error ? toAuthError(error) : null };
     } catch (err) {
       return { error: toAuthError(err) };
