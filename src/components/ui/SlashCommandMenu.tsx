@@ -6,6 +6,11 @@ import { useChatStore } from '@/store/chatStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { newTimeline } from '@/lib/timeline';
 import { ingestFolderPickerIntoBlock } from '@/lib/repoIngest';
+import { newKnowledgeCard } from '@/lib/knowledgeCards';
+import type { CanvasObjectData } from '@/lib/db';
+
+type UpdateObjectFn = (id: string, updates: Partial<CanvasObjectData>) => void;
+type SetEditingIdFn = (id: string | null) => void;
 
 interface SlashItem {
   id: string;
@@ -13,7 +18,7 @@ interface SlashItem {
   sublabel: string;
   icon: React.ReactNode;
   keywords: string[];
-  action: (objectId: string, updateObject: any, setEditingId: any) => void;
+  action: (objectId: string, updateObject: UpdateObjectFn, setEditingId: SetEditingIdFn) => void;
 }
 
 const ITEMS: SlashItem[] = [
@@ -413,6 +418,54 @@ const ITEMS: SlashItem[] = [
     }
   },
   {
+    id: 'paper',
+    label: 'Research Paper',
+    sublabel: 'arXiv + Crossref abstract, citations & PDF',
+    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>),
+    keywords: ['paper', 'arxiv', 'research', 'academic', 'doi', 'citation', 'pdf'],
+    action: (objectId, updateObject, setEditingId) => {
+      const seed = newKnowledgeCard('paper', 0, 0);
+      updateObject(objectId, { type: 'card', width: seed.width, height: seed.height, content: '', style: seed.style });
+      setEditingId(null);
+    }
+  },
+  {
+    id: 'book',
+    label: 'Book Reading Card',
+    sublabel: 'OpenLibrary cover, author & progress slider',
+    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>),
+    keywords: ['book', 'reading', 'library', 'author', 'pages', 'openlibrary'],
+    action: (objectId, updateObject, setEditingId) => {
+      const seed = newKnowledgeCard('book', 0, 0);
+      updateObject(objectId, { type: 'card', width: seed.width, height: seed.height, content: '', style: seed.style });
+      setEditingId(null);
+    }
+  },
+  {
+    id: 'ticker',
+    label: 'Live FX / Crypto Ticker',
+    sublabel: 'USD/INR, EUR/USD, BTC, ETH with sparkline',
+    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7" /><polyline points="15 7 21 7 21 13" /></svg>),
+    keywords: ['ticker', 'fx', 'currency', 'crypto', 'bitcoin', 'usd', 'inr', 'price'],
+    action: (objectId, updateObject, setEditingId) => {
+      const seed = newKnowledgeCard('ticker', 0, 0);
+      updateObject(objectId, { type: 'card', width: seed.width, height: seed.height, content: '', style: seed.style });
+      setEditingId(null);
+    }
+  },
+  {
+    id: 'package',
+    label: 'npm / PyPI Package',
+    sublabel: 'Live version, weekly downloads & copy install',
+    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /></svg>),
+    keywords: ['package', 'npm', 'pypi', 'python', 'javascript', 'library', 'install'],
+    action: (objectId, updateObject, setEditingId) => {
+      const seed = newKnowledgeCard('package', 0, 0);
+      updateObject(objectId, { type: 'card', width: seed.width, height: seed.height, content: '', style: seed.style });
+      setEditingId(null);
+    }
+  },
+  {
     id: 'agent',
     label: 'AI Agent',
     sublabel: 'Type a task, press Enter — it builds on the canvas',
@@ -450,10 +503,7 @@ export default function SlashCommandMenu() {
     );
   }, [query]);
 
-  // Keep index in bound
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [filtered]);
+  const clampedIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
 
   // Listen to keyboard event dispatches from CanvasObject keydown handler
   useEffect(() => {
@@ -468,8 +518,8 @@ export default function SlashCommandMenu() {
     };
 
     const handleSelect = () => {
-      if (filtered[activeIndex]) {
-        filtered[activeIndex].action(slashMenu.objectId, updateObject, setEditingId);
+      if (filtered[clampedIndex]) {
+        filtered[clampedIndex].action(slashMenu.objectId, updateObject, setEditingId);
         setSlashMenu(null);
       }
     };
@@ -483,7 +533,7 @@ export default function SlashCommandMenu() {
       window.removeEventListener('slash-menu-up', handleUp);
       window.removeEventListener('slash-menu-select', handleSelect);
     };
-  }, [slashMenu, filtered, activeIndex, updateObject, setEditingId, setSlashMenu]);
+  }, [slashMenu, filtered, clampedIndex, updateObject, setEditingId, setSlashMenu]);
 
   if (!slashMenu) return null;
 
@@ -515,7 +565,7 @@ export default function SlashCommandMenu() {
         ) : (
           <div className="flex flex-col gap-0.5 max-h-[220px] overflow-y-auto">
             {filtered.map((item, idx) => {
-              const isActive = idx === activeIndex;
+              const isActive = idx === clampedIndex;
               return (
                 <button
                   key={item.id}

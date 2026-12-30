@@ -36,7 +36,7 @@ import BinderBlock from './BinderBlock';
 import MirrorBlock from './MirrorBlock';
 import SemanticGist from './SemanticGist';
 import { semanticView } from '@/lib/semanticZoom';
-import { stackSlots, stackTargetAt, membersOf, isStackable } from '@/lib/stacks';
+import { stackSlots, stackTargetAt, membersOf, isStackable, type StackSlot } from '@/lib/stacks';
 import { createPortal } from 'react-dom';
 import { ImageShape, imageShapeStyle, nextImageShape, IMAGE_SHAPE_LABEL } from '@/lib/imageShapes';
 import { adjustToFilter, type ImageAdjust } from '@/lib/image/pixels';
@@ -78,6 +78,10 @@ const CodeSandboxBlock = dynamic(() => import('./CodeSandboxBlock'), {
 const RepoExplorerBlock = dynamic(() => import('./RepoExplorerBlock'), {
   ssr: false,
   loading: () => <BlockFallback label="Repository…" />,
+});
+const KnowledgeCardBlock = dynamic(() => import('./KnowledgeCardBlock'), {
+  ssr: false,
+  loading: () => <BlockFallback label="Knowledge…" />,
 });
 
 /** The mark on a frame's title tab that says what kind of region it is. */
@@ -330,7 +334,6 @@ interface CommentBubbleProps {
 
 function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing }: CommentBubbleProps) {
   const updateObject = useCanvasStore((s) => s.updateObject);
-  const camera = useCanvasStore((s) => s.camera);
   const offset = (obj.style?.commentOffset as { x: number; y: number }) || { x: 0, y: 0 };
   const width = (obj.style?.commentWidth as number) || 190;
   const height = (obj.style?.commentHeight as number) || 92;
@@ -372,6 +375,7 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
     const startX = e.clientX;
     const startY = e.clientY;
     const initialOffset = { ...offset };
+    const zoom = useCanvasStore.getState().camera.zoom;
 
     let moved = false;
     const onMove = (moveE: MouseEvent) => {
@@ -379,8 +383,8 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
       // reason as the block drag — otherwise this comment follows the cursor
       // around the board forever.
       if (moveE.buttons === 0) { onUp(); return; }
-      const dx = (moveE.clientX - startX) / camera.zoom;
-      const dy = (moveE.clientY - startY) / camera.zoom;
+      const dx = (moveE.clientX - startX) / zoom;
+      const dy = (moveE.clientY - startY) / zoom;
 
       if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
       moved = true;
@@ -403,7 +407,7 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }, [offset, camera.zoom, obj.id, obj.style, updateObject]);
+  }, [offset, obj.id, obj.style, updateObject]);
 
   const handleResize = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -412,11 +416,12 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
     const startY = e.clientY;
     const initialWidth = width;
     const initialHeight = height;
+    const zoom = useCanvasStore.getState().camera.zoom;
 
     const onMove = (moveE: MouseEvent) => {
       if (moveE.buttons === 0) { onUp(); return; }
-      const dx = (moveE.clientX - startX) / camera.zoom;
-      const dy = (moveE.clientY - startY) / camera.zoom;
+      const dx = (moveE.clientX - startX) / zoom;
+      const dy = (moveE.clientY - startY) / zoom;
       updateObject(obj.id, {
         style: {
           ...obj.style,
@@ -433,7 +438,7 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
 
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }, [width, height, camera.zoom, obj.id, obj.style, updateObject]);
+  }, [width, height, obj.id, obj.style, updateObject]);
 
   const handleSave = () => {
     updateObject(obj.id, { style: { ...obj.style, comment: localComment } });
@@ -630,15 +635,26 @@ interface CanvasObjectProps {
   obj: CanvasObjectData;
   isSelected: boolean;
   isFocused: boolean;
+  stackSlot?: StackSlot | null;
 }
 
-function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObjectProps) {
+function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = null }: CanvasObjectProps) {
   const updateObject = useCanvasStore((s) => s.updateObject);
   const setSelectedId = useCanvasStore((s) => s.setSelectedId);
   const setFocusedId = useCanvasStore((s) => s.setFocusedId);
   const pushUndo = useCanvasStore((s) => s.pushUndo);
-  const objects = useCanvasStore((s) => s.objects);
-  const camera = useCanvasStore((s) => s.camera);
+  /* Coarse zoom selector for semantic zoom ONLY. Stays constant (1) during
+     normal pan/zoom >= 72%, eliminating 60Hz re-renders on every block. */
+  const semanticZoom = useCanvasStore((s) =>
+    s.camera.zoom < 0.72 ? Math.round(s.camera.zoom * 25) / 25 : 1
+  );
+  /* Only non-normal tool frames subscribe to their captured object count;
+     every other block always receives 0 and skips object-array re-renders. */
+  const frameCapturedCount = useCanvasStore((s) =>
+    obj.type === 'frame' && getFrameKind(obj) !== 'normal'
+      ? objectsInFrame(s.objects, obj).length
+      : 0
+  );
   const canvasBackground = useCanvasStore((s) => s.canvasBackground);
   const mode = useCanvasStore((s) => s.mode);
   const getNextZIndex = useCanvasStore((s) => s.getNextZIndex);
@@ -657,9 +673,6 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
   const isTouring = useCanvasStore((s) => s.isTouring);
   const spreadStackId = useCanvasStore((s) => s.spreadStackId);
   const setSpreadStack = useCanvasStore((s) => s.setSpreadStack);
-
-  /** Where this card sits in its pile, if it's in one. See lib/stacks.ts. */
-  const stackSlot = stackSlots(objects, spreadStackId).get(obj.id) ?? null;
 
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
@@ -799,6 +812,12 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
       e.stopPropagation();
       e.preventDefault();
 
+      // Shift+click toggles this block in the multi-selection set.
+      if (e.shiftKey && mode !== 'connector') {
+        useCanvasStore.getState().toggleSelectedId(obj.id);
+        return;
+      }
+
       // Whatever was being dragged before this press is over, whether or not
       // its mouseup ever arrived. Two live sessions must never overlap.
       endActiveDrag();
@@ -809,6 +828,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
       if (e.altKey && mode !== 'connector' && obj.type !== 'arrow') {
         dragObj = addObject({ ...obj, zIndex: getNextZIndex(), createdAt: Date.now(), updatedAt: Date.now() });
       }
+
+      const liveState = useCanvasStore.getState();
+      const liveObjects = liveState.objects;
+      const liveSelectedIds = liveState.selectedIds;
 
       /* Taking hold of a card in an OPEN pile.
          A pile's fan is drawn, never stored — every member shares the pile's
@@ -822,11 +845,18 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
 
          And the drag has to start from where the card LOOKS like it is, or it
          jumps by the width of its own offset the moment it comes loose. */
-      const grabbedSlot = stackSlots(objects, spreadStackId).get(dragObj.id);
+      const grabbedSlot = stackSlots(liveObjects, spreadStackId).get(dragObj.id);
       const spreadGrab = grabbedSlot?.spread && dragObj.id === obj.id ? grabbedSlot : null;
 
-      // Only select if not in connector mode
-      if (mode !== 'connector') {
+      // Dragging an already-selected member of a multi-selection keeps the group intact.
+      const isMultiDrag =
+        !e.altKey &&
+        mode !== 'connector' &&
+        liveSelectedIds.length > 1 &&
+        liveSelectedIds.includes(dragObj.id);
+
+      // Only select if not in connector mode and not keeping a multi-selection active
+      if (mode !== 'connector' && !isMultiDrag) {
         setSelectedId(dragObj.id);
       }
 
@@ -848,35 +878,37 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
          right now (objectsInFrame, the same rule the canvas uses to group)
          UNION anything explicitly tagged to it. */
       const carryContents = dragObj.type === 'frame' && dragObj.style?.carryContents === true;
-      const frameChildren = carryContents
-        ? (() => {
-            const seen = new Set<string>([dragObj.id]);
-            const out: { id: string; x: number; y: number }[] = [];
-            const add = (o: CanvasObjectData) => {
-              if (seen.has(o.id)) return;
-              // A frame never carries another frame — two group handles moving
-              // each other is the exact confusion this toggle exists to end.
-              if (o.type === 'frame') return;
-              seen.add(o.id);
-              out.push({ id: o.id, x: o.x, y: o.y });
-            };
-            objectsInFrame(objects, dragObj).forEach(add);
-            objects.filter((o) => o.style?.frameParentId === dragObj.id).forEach(add);
-            return out;
-          })()
-        : [];
+      const carriedSeen = new Set<string>([dragObj.id]);
+      const carried: { id: string; x: number; y: number }[] = [];
+      const addCarried = (o: CanvasObjectData) => {
+        if (carriedSeen.has(o.id)) return;
+        carriedSeen.add(o.id);
+        carried.push({ id: o.id, x: o.x, y: o.y });
+      };
+
+      if (carryContents) {
+        objectsInFrame(liveObjects, dragObj).forEach((o) => {
+          if (o.type !== 'frame') addCarried(o);
+        });
+        liveObjects
+          .filter((o) => o.style?.frameParentId === dragObj.id && o.type !== 'frame')
+          .forEach(addCarried);
+      }
 
       /* A CLOSED pile moves as one object, the way a real stack of paper does
          — you can't slide the top note off a pile without opening it first,
          and neither can you here. That asymmetry is the whole interaction:
          drag a closed pile to move it, open it to take one card out. */
-      const carriedStack =
-        grabbedSlot && !grabbedSlot.spread
-          ? membersOf(objects, grabbedSlot.stackId)
-              .filter((m) => m.id !== dragObj.id)
-              .map((m) => ({ id: m.id, x: m.x, y: m.y }))
-          : [];
-      const carried = [...frameChildren, ...carriedStack];
+      if (grabbedSlot && !grabbedSlot.spread) {
+        membersOf(liveObjects, grabbedSlot.stackId).forEach(addCarried);
+      }
+
+      if (isMultiDrag) {
+        const selSet = new Set(liveSelectedIds);
+        liveObjects.filter((o) => selSet.has(o.id)).forEach(addCarried);
+      }
+
+      const carriedIds = carriedSeen;
 
       const before = { x: dragObj.x, y: dragObj.y, style: dragObj.style };
       dragStart.current = {
@@ -984,8 +1016,9 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
            loose backdrop; it goes exactly where you drag it. Other blocks still
            snap to each other as before. */
         if (mode !== 'connector' && dragObj.type !== 'frame') {
-          const others = objects
-            .filter((o) => o.id !== dragObj.id)
+          const others = useCanvasStore
+            .getState()
+            .objects.filter((o) => !carriedIds.has(o.id))
             .map((o) => ({ x: o.x, y: o.y, width: o.width, height: o.height }));
           const snap = getSnapPoints(newX, newY, dragObj.width, dragObj.height, others);
           if (snap.x !== null) newX = snap.x;
@@ -1228,7 +1261,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
         // Gated on a committed drag: without it, a mere tap on a block that
         // happens to sit over a binder teleported it inside — content vanishing
         // on touch.
-        if (committedDrag && dragObj.type !== 'arrow' && !dragObj.style?.isBinder) {
+        if (!isMultiDrag && committedDrag && dragObj.type !== 'arrow' && !dragObj.style?.isBinder) {
           const state = useCanvasStore.getState();
           const live = state.objects.find((o) => o.id === dragObj.id);
           if (live) {
@@ -1256,7 +1289,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
            watch while they drag. This sits after the binder and dock checks
            so those keep priority, and before frame grouping so a pile made
            inside a frame still joins the frame. */
-        if (committedDrag && isStackable(dragObj)) {
+        if (!isMultiDrag && committedDrag && isStackable(dragObj)) {
           const state = useCanvasStore.getState();
           const live = state.objects.find((o) => o.id === dragObj.id);
           if (live) {
@@ -1330,7 +1363,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
       window.addEventListener('pointercancel', endDrag, END_DRAG);
       window.addEventListener('blur', endDrag);
     },
-    [mode, isEditing, obj, objects, setSelectedId, updateObject, pushUndo, getNextZIndex, addObject, readOnly, isTouring, spreadStackId]
+    [mode, isEditing, obj, setSelectedId, updateObject, pushUndo, getNextZIndex, addObject, readOnly, isTouring, spreadStackId]
   );
 
   const handleResizeStart = useCallback(
@@ -1894,8 +1927,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
      collapses around it. */
   const isBusy = isEditing || isSelected || isDragging || isResizing || mode === 'connector';
   const semantic = useMemo(
-    () => (isBusy ? null : semanticView(obj, camera.zoom)),
-    [isBusy, obj, camera.zoom]
+    () => (isBusy ? null : semanticView(obj, semanticZoom)),
+    [isBusy, obj, semanticZoom]
   );
 
   /* Whatever ink the block's own text is drawn in — the gist has to inherit
@@ -2597,7 +2630,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
         const kind = getFrameKind(obj);
         const frameColor = frameColorOf(obj);
         const meta = frameKindMeta(kind);
-        const captured = kind === 'normal' ? 0 : objectsInFrame(objects, obj).length;
+        const captured = frameCapturedCount;
 
         /* During a tour, a tool frame is scaffolding, not content — a scene
            frame would otherwise present its own blue outline and a title tab
@@ -3226,9 +3259,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
                 onClick={(e) => {
                   e.stopPropagation();
                   if (isDragging) return;
-                  const camX = window.innerWidth / 2 - (obj.x + obj.width/2) * camera.zoom;
-                  const camY = window.innerHeight / 2 - (obj.y + obj.height/2) * camera.zoom;
-                  useCanvasStore.getState().animateCamera({ x: camX, y: camY, zoom: camera.zoom });
+                  const zoom = useCanvasStore.getState().camera.zoom;
+                  const camX = window.innerWidth / 2 - (obj.x + obj.width / 2) * zoom;
+                  const camY = window.innerHeight / 2 - (obj.y + obj.height / 2) * zoom;
+                  useCanvasStore.getState().animateCamera({ x: camX, y: camY, zoom });
                 }}
                 title="Bounce to Checkpoint"
               >
@@ -3385,6 +3419,13 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
                 onBlur={handleBlur}
                 innerRef={contentRef}
               />
+            </div>
+          );
+        }
+        if (obj.style?.isKnowledgeCard) {
+          return (
+            <div style={{ width: '100%', height: '100%' }}>
+              <KnowledgeCardBlock obj={obj} />
             </div>
           );
         }
@@ -5603,7 +5644,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
       {semantic && (
         <SemanticGist
           view={semantic}
-          zoom={camera.zoom}
+          zoom={semanticZoom}
           ink={semanticInk}
           align={(obj.style?.textAlign as 'left' | 'center' | 'right' | undefined) || 'left'}
           fontFamily={obj.style?.fontFamily as string | undefined}
