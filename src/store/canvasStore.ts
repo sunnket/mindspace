@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { CanvasObjectData, DrawingStroke, ConnectionData, Scene, CommentThread, SkyState } from '@/lib/db';
 import { isContentEditUpdate } from '@/lib/blockTimestamps';
+import { hasLiveDraftText } from '@/lib/liveDrafts';
 import {
   computeAlignmentMoves,
   computeDistributeMoves,
@@ -98,6 +99,10 @@ export function isAutoCleanable(o: CanvasObjectData): boolean {
     return !hasFeatureFlag;
   }
   return false;
+}
+
+export function isBlankAndCleanable(o: CanvasObjectData): boolean {
+  return o.content.trim() === '' && isAutoCleanable(o) && !hasLiveDraftText(o.id);
 }
 
 export interface UndoAction {
@@ -857,7 +862,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const currentEditingId = state.editingId;
     const blankObjects = state.objects.filter(o => {
       if (o.id === currentSelectedId || o.id === currentEditingId) return false;
-      return o.content.trim() === '' && isAutoCleanable(o);
+      return isBlankAndCleanable(o);
     });
     blankObjects.forEach(o => state.removeObject(o.id));
 
@@ -1449,7 +1454,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const currentSelectedId = state.selectedId;
     const blankObjects = state.objects.filter(o => {
       if (o.id === id || o.id === currentEditingId || o.id === currentSelectedId) return false;
-      return o.content.trim() === '' && isAutoCleanable(o);
+      return isBlankAndCleanable(o);
     });
 
     blankObjects.forEach(o => state.removeObject(o.id));
@@ -1648,7 +1653,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const currentEditingId = state.editingId;
     const blankObjects = state.objects.filter(o => {
       if (o.id === id || o.id === currentSelectedId || o.id === currentEditingId) return false;
-      return o.content.trim() === '' && isAutoCleanable(o);
+      return isBlankAndCleanable(o);
     });
 
     blankObjects.forEach(o => state.removeObject(o.id));

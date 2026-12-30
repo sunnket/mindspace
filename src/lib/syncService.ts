@@ -290,6 +290,35 @@ async function flushNow(): Promise<void> {
   }
 }
 
+const DRAIN_POLL_MS = 50;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Pushes only the canvases with queued, unsynced edits — bounded so sign-out never hangs. */
+export async function flushPendingSync(deadlineMs: number): Promise<void> {
+  let expired = false;
+  const drain = async () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    let attempts = pendingByCanvas.size + 2;
+    while (!expired && attempts > 0 && (pendingByCanvas.size > 0 || inFlight)) {
+      if (inFlight) {
+        await wait(DRAIN_POLL_MS);
+        continue;
+      }
+      attempts--;
+      await flushNow();
+    }
+  };
+  await Promise.race([
+    drain(),
+    wait(deadlineMs).then(() => {
+      expired = true;
+    }),
+  ]);
+}
+
 export async function syncCanvasToCloud(
   canvasId: string,
   userId: string,

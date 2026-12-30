@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { CardPatternId } from '@/lib/cardPatterns';
+import { SIGNATURE_SCENES, isSignatureScene } from './signatureScenes';
 
 interface SceneArtworkProps {
   scene: CardPatternId;
@@ -16,6 +17,7 @@ interface SceneArtworkProps {
  */
 export default function SceneArtwork({ scene, thumb = false }: SceneArtworkProps) {
   if (scene === 'none') return null;
+  if (isSignatureScene(scene)) return SIGNATURE_SCENES[scene](thumb);
 
   if (scene === 'vinyl') {
     // Inspired by Google Keep's Music / Vinyl & Arch card background

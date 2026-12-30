@@ -10,6 +10,7 @@ import {
   type CardTintId,
 } from '@/lib/cardPatterns';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
+import { useHorizontalScroll } from '@/hooks/useHorizontalScroll';
 import { useCanvasStore } from '@/store/canvasStore';
 import { isDarkColor, paperColor } from '@/lib/canvasTheme';
 import { Group, Field } from './RailKit';
@@ -30,12 +31,14 @@ export default function CardPatternRailGroup({
   const isDark = canvasBackground.dark ?? isDarkColor(paperColor(canvasBackground));
   const pattern = normalizePatternId(rawPattern);
   const tint = normalizeTintId(rawTint);
+  const colorStripRef = useHorizontalScroll<HTMLDivElement>();
+  const sceneStripRef = useHorizontalScroll<HTMLDivElement>();
 
   return (
     <Group id="card-pattern" label="Background">
       <div className={styles.wrap}>
         <Field label="Color">
-          <div className={styles.colorGrid}>
+          <div ref={colorStripRef} className={styles.colorGrid}>
             {CARD_TINTS.map((t) => {
               const active = t.id === tint;
               const hex = isDark ? t.darkHex : t.lightHex;
@@ -72,7 +75,7 @@ export default function CardPatternRailGroup({
         </Field>
 
         <Field label="Scene">
-          <div className={styles.sceneGrid}>
+          <div ref={sceneStripRef} className={styles.sceneGrid}>
             {CARD_PATTERNS.map((item) => {
               const active = item.id === pattern;
               return (

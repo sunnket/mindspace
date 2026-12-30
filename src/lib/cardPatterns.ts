@@ -1,5 +1,14 @@
+export type SignatureSceneId =
+  | 'amour'
+  | 'crescent'
+  | 'deco'
+  | 'rosa'
+  | 'crane'
+  | 'saturn';
+
 export type CardPatternId =
   | 'none'
+  | SignatureSceneId
   | 'dusk'
   | 'vinyl'
   | 'botanical'
@@ -45,12 +54,18 @@ export interface ResolvedCardStyle {
 
 export const CARD_PATTERNS: CardPatternMeta[] = [
   { id: 'none', label: 'No background' },
+  { id: 'amour', label: 'Amour' },
   { id: 'dusk', label: 'Twilight Hills' },
+  { id: 'crescent', label: 'Crescent' },
   { id: 'vinyl', label: 'Vinyl & Arch' },
+  { id: 'deco', label: 'Art Deco' },
   { id: 'botanical', label: 'Botanical' },
+  { id: 'rosa', label: 'Rosa' },
   { id: 'notes', label: 'Atelier' },
+  { id: 'crane', label: 'Origami' },
   { id: 'pines', label: 'Pine Horizon' },
   { id: 'coast', label: 'Coastal' },
+  { id: 'saturn', label: 'Saturn' },
   { id: 'cinema', label: 'Cinema' },
   { id: 'nocturne', label: 'Nocturne' },
   { id: 'monarch', label: 'Monarch' },
@@ -80,7 +95,7 @@ const LEGACY_PATTERN_MAP: Record<string, CardPatternId> = {
   celestial: 'dusk',
   topo: 'pines',
   waves: 'coast',
-  cherish: 'none',
+  cherish: 'amour',
   joy: 'none',
 };
 

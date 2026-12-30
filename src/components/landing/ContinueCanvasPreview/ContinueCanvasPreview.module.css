@@ -1,0 +1,373 @@
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  border-radius: inherit;
+}
+
+.viewportPanning {
+  cursor: grabbing;
+}
+
+.dotGrid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.42;
+}
+
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.connectionsSvg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.reticleVisible {
+  opacity: 0.72;
+}
+
+.reticle::before,
+.reticle::after {
+  content: '';
+  position: absolute;
+  background: var(--accent, #d89a6e);
+  border-radius: 9999px;
+}
+
+.reticle::before {
+  left: 50%;
+  top: 0;
+  width: 1.5px;
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.reticle::after {
+  top: 50%;
+  left: 0;
+  height: 1.5px;
+  width: 100%;
+  transform: translateY(-50%);
+}
+
+.emptyState {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  color: var(--text-muted, #9e9790);
+}
+
+.emptyLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+/* Floating HUD */
+.topLeftHud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.statusPill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(18, 17, 16, 0.72);
+  color: rgba(244, 239, 232, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out, transform 140ms ease-out;
+}
+
+:global([data-canvas-theme='light']) .statusPill {
+  background: rgba(255, 255, 255, 0.84);
+  color: #2d2a26;
+  border-color: rgba(45, 42, 38, 0.12);
+}
+
+.statusPillClickable {
+  cursor: pointer;
+}
+
+.statusPillClickable:hover {
+  border-color: rgba(var(--accent-rgb, 216, 154, 110), 0.55);
+  transform: translateY(-1px);
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.statusDotPinned {
+  background: var(--accent, #d89a6e);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb, 216, 154, 110), 0.75);
+}
+
+.bottomHud {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.controlGroup {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(18, 17, 16, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+
+:global([data-canvas-theme='light']) .controlGroup {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(45, 42, 38, 0.12);
+  box-shadow: 0 6px 18px rgba(45, 42, 38, 0.12);
+}
+
+.iconBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(244, 239, 232, 0.86);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
+}
+
+:global([data-canvas-theme='light']) .iconBtn {
+  color: #2d2a26;
+}
+
+.iconBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+:global([data-canvas-theme='light']) .iconBtn:hover {
+  background: rgba(45, 42, 38, 0.08);
+  color: #111111;
+}
+
+.iconBtn:active {
+  transform: scale(0.92);
+}
+
+.zoomReadout {
+  min-width: 36px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(244, 239, 232, 0.72);
+  padding: 0 2px;
+}
+
+:global([data-canvas-theme='light']) .zoomReadout {
+  color: rgba(45, 42, 38, 0.72);
+}
+
+.pillBtn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(244, 239, 232, 0.88);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out;
+}
+
+:global([data-canvas-theme='light']) .pillBtn {
+  color: #2d2a26;
+}
+
+.pillBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:global([data-canvas-theme='light']) .pillBtn:hover {
+  background: rgba(45, 42, 38, 0.08);
+}
+
+.pillBtn:active {
+  transform: scale(0.95);
+}
+
+.pillBtnActive {
+  background: rgba(var(--accent-rgb, 216, 154, 110), 0.22);
+  color: var(--accent, #d89a6e);
+}
+
+.pillBtnActive:hover {
+  background: rgba(var(--accent-rgb, 216, 154, 110), 0.3);
+}
+
+.hudDivider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+}
+
+:global([data-canvas-theme='light']) .hudDivider {
+  background: rgba(45, 42, 38, 0.14);
+}
+
+/* Block rendering helpers inside world space */
+.blockFrame {
+  position: absolute;
+  border-radius: 16px;
+  border: 1.5px dashed;
+  box-sizing: border-box;
+}
+
+.frameTitle {
+  position: absolute;
+  top: -24px;
+  left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.blockSticky {
+  position: absolute;
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.blockCard {
+  position: absolute;
+  border-radius: 14px;
+  padding: 14px 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.blockText {
+  position: absolute;
+  overflow: hidden;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.blockContent {
+  position: relative;
+  z-index: 1;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+  overflow: hidden;
+  height: 100%;
+}
+
+.blockImageWrap {
+  position: absolute;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.blockImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.blockShape {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.blockPin {
+  position: absolute;
+  border-radius: 9999px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}

@@ -47,6 +47,7 @@ import BlockTimestamp from './BlockTimestamp';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
 import { getCardTintMeta, normalizePatternId, normalizeTintId } from '@/lib/cardPatterns';
 import { isDarkColor } from '@/lib/canvasTheme';
+import { setLiveDraft, clearLiveDraft } from '@/lib/liveDrafts';
 
 /* ------------------------------------------------------------------
    Three block types drag in a syntax-highlighter or a diagram engine, and
@@ -373,7 +374,7 @@ function CommentBubble({ obj, isEditing, visible, onStartEditing, onStopEditing 
   const handleDrag = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (isEditing || (e.target as HTMLElement).tagName === 'INPUT') return;
-    
+
     e.preventDefault();
     const startX = e.clientX;
     const startY = e.clientY;
@@ -738,7 +739,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
   const authorId = obj.style?.authorId as string | undefined;
   const authorColor = (obj.style?.authorColor as string | undefined) || '#E93D82';
   const showAuthorDot = collabActive && !!authorId && authorId !== myPeerId;
-  
+
   const isEditing = editingId === obj.id && mode !== 'connector';
 
   /* Typing-as-ink. A block "is ink" once its energy is baked in (style.inkType,
@@ -1146,7 +1147,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         if (agentPanel && portable && committedDrag) {
           const rect = agentPanel.getBoundingClientRect();
           overAgentChatZone = moveE.clientX >= rect.left && moveE.clientX <= rect.right &&
-                              moveE.clientY >= rect.top && moveE.clientY <= rect.bottom;
+            moveE.clientY >= rect.top && moveE.clientY <= rect.bottom;
           agentPanel.style.boxShadow = overAgentChatZone ? '0 0 0 2px var(--accent)' : '';
         } else {
           overAgentChatZone = false;
@@ -1156,7 +1157,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         if (chatPanel && portable && committedDrag) {
           const rect = chatPanel.getBoundingClientRect();
           overChatZone = moveE.clientX >= rect.left && moveE.clientX <= rect.right &&
-                         moveE.clientY >= rect.top && moveE.clientY <= rect.bottom;
+            moveE.clientY >= rect.top && moveE.clientY <= rect.bottom;
           chatPanel.style.transform = overChatZone ? 'scale(1.02)' : 'scale(1)';
         } else {
           overChatZone = false;
@@ -1397,7 +1398,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         if (moveE.buttons === 0) { handleMouseUp(); return; }
         const dx = (moveE.clientX - resizeStart.current.x) / zoom;
         const dy = (moveE.clientY - resizeStart.current.y) / zoom;
-        
+
         if (obj.type === 'arrow') {
           const initialStyle = obj.style || {};
           const startX = initialStyle.startX as number || 0;
@@ -1430,8 +1431,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         } else {
           const newW = Math.max(100, resizeStart.current.w + dx);
           const newH = Math.max(50, resizeStart.current.h + dy);
-          updateObject(obj.id, { 
-            width: newW, 
+          updateObject(obj.id, {
+            width: newW,
             height: newH,
             style: {
               ...obj.style,
@@ -1475,8 +1476,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
       const hasBend = s.bendX !== undefined;
       const base =
         which === 'start' ? { x: sx, y: sy }
-        : which === 'end' ? { x: ex, y: ey }
-        : hasBend ? { x: s.bendX as number, y: s.bendY as number } : { x: (sx + ex) / 2, y: (sy + ey) / 2 };
+          : which === 'end' ? { x: ex, y: ey }
+            : hasBend ? { x: s.bendX as number, y: s.bendY as number } : { x: (sx + ex) / 2, y: (sy + ey) / 2 };
       const origin = { x: e.clientX, y: e.clientY };
       const zoom = useCanvasStore.getState().camera.zoom;
       endActiveDrag();
@@ -1961,6 +1962,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         target.innerText = obj.content || '';
       }
       latestContent.current = obj.content || '';
+      setLiveDraft(obj.id, obj.content || '');
 
       // Seed ink capture for this editing session. Capture is armed only if the
       // Flow ink toggle is on OR this block was already an ink note (so adding
@@ -2045,6 +2047,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         }
 
         latestContent.current = text;
+        setLiveDraft(obj.id, text);
 
         // A frame's title is a NAME, not prose — "Q1/Q2" or "@team roadmap"
         // must stay typeable without a command palette hijacking the keystroke.
@@ -2076,8 +2079,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         const atMatch = text.match(/(?:^|\s)@([\w-]*)$/);
         const hasLinkTarget = atMatch
           ? useCanvasStore.getState().objects.some(
-              (o) => o.id !== obj.id && o.type !== 'arrow' && o.type !== 'drawing'
-            )
+            (o) => o.id !== obj.id && o.type !== 'arrow' && o.type !== 'drawing'
+          )
           : false;
         if (atMatch && hasLinkTarget) {
           const rect = contentRef.current.getBoundingClientRect();
@@ -2129,6 +2132,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
       if (base && !/\s$/.test(base)) base += ' ';
       contentRef.current.innerText = base + '/agent ';
       latestContent.current = base + '/agent ';
+      setLiveDraft(obj.id, base + '/agent ');
       contentRef.current.focus();
       const range = document.createRange();
       const sel = window.getSelection();
@@ -2152,6 +2156,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
       // If the trailing "@query" was somehow already gone, append rather than lose the link.
       el.innerText = replaced === cur ? (cur + (cur && !/\s$/.test(cur) ? ' ' : '') + token) : replaced;
       latestContent.current = el.innerText;
+      setLiveDraft(obj.id, el.innerText);
       el.focus();
       const range = document.createRange();
       const sel = window.getSelection();
@@ -2182,6 +2187,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
             contentRef.current.innerText = before;
           }
           latestContent.current = before;
+          setLiveDraft(obj.id, before);
           setEditingId(null);
 
           // Dispatch custom window event to trigger background AI agent
@@ -2229,6 +2235,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 document.execCommand('insertText', false, '\n' + tgl[1] + '  ');
               }
               latestContent.current = el.innerText;
+              setLiveDraft(obj.id, el.innerText);
               return;
             }
 
@@ -2249,6 +2256,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 document.execCommand('insertText', false, '\n' + indent + next);
               }
               latestContent.current = el.innerText;
+              setLiveDraft(obj.id, el.innerText);
               return;
             }
 
@@ -2262,6 +2270,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               e.stopPropagation();
               document.execCommand('insertText', false, '\n' + indentCont[1]);
               latestContent.current = el.innerText;
+              setLiveDraft(obj.id, el.innerText);
               return;
             }
           }
@@ -2277,6 +2286,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
           setSlashMenu(null);
           if (contentRef.current) contentRef.current.innerText = '';
           latestContent.current = '';
+          setLiveDraft(obj.id, '');
           setEditingId(null);
           useCanvasStore.getState().addObject(newLinkCard(link, obj.x, obj.y));
           return;
@@ -2352,6 +2362,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
           }
         }
       }
+      clearLiveDraft(obj.id);
       // Cleanup the slash menu if it was opened by this object
       const currentMenu = useCanvasStore.getState().slashMenu;
       if (currentMenu && currentMenu.objectId === obj.id) {
@@ -2456,6 +2467,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
           el.innerText = (el.innerText || '') + text;
         }
         latestContent.current = el.innerText;
+        setLiveDraft(obj.id, el.innerText);
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
     },
@@ -2524,42 +2536,42 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         const arrowDash = obj.style?.dashStyle === 'dashed' ? '8,6' : obj.style?.dashStyle === 'dotted' ? '2,4' : undefined;
         const arrowMarker =
           pointerType === 'arrow' ? `url(#arrow-head-${obj.id})` :
-          pointerType === 'dot' ? `url(#dot-head-${obj.id})` :
-          pointerType === 'diamond' ? `url(#diamond-head-${obj.id})` : undefined;
+            pointerType === 'dot' ? `url(#dot-head-${obj.id})` :
+              pointerType === 'diamond' ? `url(#diamond-head-${obj.id})` : undefined;
 
         return (
           <div className="w-full h-full relative" style={{ overflow: 'visible', pointerEvents: 'none' }}>
             <svg className="w-full h-full overflow-visible pointer-events-none">
               <defs>
-                <marker 
-                  id={`arrow-head-${obj.id}`} 
-                  markerWidth="8" 
-                  markerHeight="8" 
-                  refX="6" 
-                  refY="4" 
-                  orient="auto" 
+                <marker
+                  id={`arrow-head-${obj.id}`}
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="6"
+                  refY="4"
+                  orient="auto"
                   markerUnits="strokeWidth"
                 >
                   <path d="M0,1 L8,4 L0,7 Z" fill={color} />
                 </marker>
-                <marker 
-                  id={`dot-head-${obj.id}`} 
-                  markerWidth="8" 
-                  markerHeight="8" 
-                  refX="4" 
-                  refY="4" 
-                  orient="auto" 
+                <marker
+                  id={`dot-head-${obj.id}`}
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="4"
+                  refY="4"
+                  orient="auto"
                   markerUnits="strokeWidth"
                 >
                   <circle cx="4" cy="4" r="3" fill={color} />
                 </marker>
-                <marker 
-                  id={`diamond-head-${obj.id}`} 
-                  markerWidth="8" 
-                  markerHeight="8" 
-                  refX="4" 
-                  refY="4" 
-                  orient="auto" 
+                <marker
+                  id={`diamond-head-${obj.id}`}
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="4"
+                  refY="4"
+                  orient="auto"
                   markerUnits="strokeWidth"
                 >
                   <polygon points="4,1 7,4 4,7 1,4" fill={color} />
@@ -2646,9 +2658,9 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
            heaviest treatment: solid red rule and a warning wash. */
         const borderStyle =
           kind === 'delete' ? `2.5px solid ${frameColor}AA`
-          : kind === 'scene' ? `2px solid ${frameColor}80`
-          : kind === 'agent' ? `2px dashed ${frameColor}99`
-          : `2px dashed ${frameColor}66`;
+            : kind === 'scene' ? `2px solid ${frameColor}80`
+              : kind === 'agent' ? `2px dashed ${frameColor}99`
+                : `2px dashed ${frameColor}66`;
 
         return (
           <div
@@ -2871,9 +2883,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                     key={t.id}
                     onMouseDown={(e) => { stop(e); selectTab(t.id); }}
                     title={t.url || 'New Tab'}
-                    className={`group/tab flex items-center gap-1.5 pl-2.5 pr-1.5 max-w-[160px] min-w-[90px] rounded-t-lg text-[11px] cursor-pointer transition-colors ${
-                      active ? 'bg-white text-neutral-800 shadow-sm' : 'bg-neutral-300/40 text-neutral-500 hover:bg-neutral-300/70'
-                    }`}
+                    className={`group/tab flex items-center gap-1.5 pl-2.5 pr-1.5 max-w-[160px] min-w-[90px] rounded-t-lg text-[11px] cursor-pointer transition-colors ${active ? 'bg-white text-neutral-800 shadow-sm' : 'bg-neutral-300/40 text-neutral-500 hover:bg-neutral-300/70'
+                      }`}
                   >
                     {t.url ? (
                       <img
@@ -3269,7 +3280,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         if (obj.style?.isCheckpoint) {
           return (
             <div className="flex items-center gap-2.5 w-full h-full px-3 py-1.5 bg-[var(--bg-glass)] backdrop-blur-xl rounded-full border border-white/20 shadow-sm pointer-events-auto transition-all hover:bg-white/30 hover:border-white/40">
-              <div 
+              <div
                 className="flex items-center justify-center cursor-pointer hover:scale-115 transition-transform text-[var(--accent)]"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -3292,6 +3303,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 value={obj.content || ''}
                 onChange={(e) => {
                   latestContent.current = e.target.value;
+                  setLiveDraft(obj.id, e.target.value);
                   updateObject(obj.id, { content: e.target.value });
                 }}
                 placeholder="Checkpoint name..."
@@ -3515,8 +3527,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
           const strokeStyleKey = obj.style?.strokeStyle as string | undefined; // 'solid' | 'dashed' | 'dotted'
           const shapeDash: string =
             strokeStyleKey === 'dashed' ? `${(shapeStroke * 3).toFixed(1)},${(shapeStroke * 2.4).toFixed(1)}`
-            : strokeStyleKey === 'dotted' ? `${shapeStroke.toFixed(1)},${(shapeStroke * 2).toFixed(1)}`
-            : 'none';
+              : strokeStyleKey === 'dotted' ? `${shapeStroke.toFixed(1)},${(shapeStroke * 2).toFixed(1)}`
+                : 'none';
           const cssBorderStyle = strokeStyleKey === 'dashed' ? 'dashed' : strokeStyleKey === 'dotted' ? 'dotted' : 'solid';
           const sharpEdges = obj.style?.edges === 'sharp';
           const shapeJoin = sharpEdges ? 'miter' : 'round';
@@ -3538,7 +3550,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               {/* Background Shape */}
               <div className={`absolute inset-0 pointer-events-none z-0 ${roughClass}`}>
                 {shapeType === 'circle' && (
-                  <div 
+                  <div
                     className="w-full h-full rounded-full transition-all duration-300"
                     style={{
                       backgroundColor: shapeBg,
@@ -3561,10 +3573,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'triangle' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="50,2 98,96 2,96" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="50,2 98,96 2,96"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3573,10 +3585,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'diamond' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="50,2 98,50 50,98 2,50" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="50,2 98,50 50,98 2,50"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3585,10 +3597,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'pentagon' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="50,4 96,37 78,92 22,92 4,37" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="50,4 96,37 78,92 22,92 4,37"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3597,10 +3609,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'hexagon' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="50,2 94,27 94,73 50,98 6,73 6,27" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="50,2 94,27 94,73 50,98 6,73 6,27"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3609,10 +3621,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'star' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="50,2 63,35 98,35 70,57 81,91 50,70 19,91 30,57 2,35 37,35" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="50,2 63,35 98,35 70,57 81,91 50,70 19,91 30,57 2,35 37,35"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3621,10 +3633,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'heart' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M50,25 C35,5 5,5 5,42 C5,68 45,90 50,95 C55,90 95,68 95,42 C95,5 65,5 50,25 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M50,25 C35,5 5,5 5,42 C5,68 45,90 50,95 C55,90 95,68 95,42 C95,5 65,5 50,25 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3633,10 +3645,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'cloud' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M25,50 C25,35 40,25 55,25 C70,25 85,35 85,50 C92,50 98,56 98,63 C98,71 92,77 85,77 L25,77 C15,77 8,70 8,60 C8,51 16,45 25,50 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M25,50 C25,35 40,25 55,25 C70,25 85,35 85,50 C92,50 98,56 98,63 C98,71 92,77 85,77 L25,77 C15,77 8,70 8,60 C8,51 16,45 25,50 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3645,10 +3657,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'database' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,25 C10,15 28,10 50,10 C72,10 90,15 90,25 L90,75 C90,85 72,90 50,90 C28,90 10,85 10,75 Z M10,25 C10,35 28,40 50,40 C72,40 90,35 90,25" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M10,25 C10,15 28,10 50,10 C72,10 90,15 90,25 L90,75 C90,85 72,90 50,90 C28,90 10,85 10,75 Z M10,25 C10,35 28,40 50,40 C72,40 90,35 90,25"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3657,10 +3669,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'document' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M15,10 L65,10 L85,30 L85,90 L15,90 Z M65,10 L65,30 L85,30" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M15,10 L65,10 L85,30 L85,90 L15,90 Z M65,10 L65,30 L85,30"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3669,10 +3681,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'speech' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,15 C10,7 20,7 30,7 L80,7 C90,7 90,15 90,25 L90,65 C90,75 80,75 70,75 L45,75 L20,93 L25,75 C10,75 10,65 10,55 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M10,15 C10,7 20,7 30,7 L80,7 C90,7 90,15 90,25 L90,65 C90,75 80,75 70,75 L45,75 L20,93 L25,75 C10,75 10,65 10,55 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3681,10 +3693,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'message' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,20 L90,20 L90,80 L10,80 Z M10,20 L50,55 L90,20" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M10,20 L90,20 L90,80 L10,80 Z M10,20 L50,55 L90,20"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3693,10 +3705,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'cross' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="35,10 65,10 65,35 90,35 90,65 65,65 65,90 35,90 35,65 10,65 10,35 35,35" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="35,10 65,10 65,35 90,35 90,65 65,65 65,90 35,90 35,65 10,65 10,35 35,35"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3705,10 +3717,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'lightning' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="60,2 15,55 48,55 35,98 85,42 50,42" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="60,2 15,55 48,55 35,98 85,42 50,42"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3717,10 +3729,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'shield' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M15,10 L50,5 L85,10 C85,45 75,75 50,95 C25,75 15,45 15,10 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M15,10 L50,5 L85,10 C85,45 75,75 50,95 C25,75 15,45 15,10 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3729,10 +3741,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'arrow-left' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="45,10 10,50 45,90 45,65 90,65 90,35 45,35" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="45,10 10,50 45,90 45,65 90,65 90,35 45,35"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3741,10 +3753,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'arrow-right' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="55,10 90,50 55,90 55,65 10,65 10,35 55,35" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="55,10 90,50 55,90 55,65 10,65 10,35 55,35"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3753,10 +3765,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'tag' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,25 L65,25 L90,50 L65,75 L10,75 Z M25,50 A5,5 0 1,1 25,49.9 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M10,25 L65,25 L90,50 L65,75 L10,75 Z M25,50 A5,5 0 1,1 25,49.9 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3765,10 +3777,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'banner' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="10,20 90,20 75,50 90,80 10,80 25,50" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="10,20 90,20 75,50 90,80 10,80 25,50"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3777,10 +3789,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'octagon' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="29,5 71,5 95,29 95,71 71,95 29,95 5,71 5,29" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <polygon
+                      points="29,5 71,5 95,29 95,71 71,95 29,95 5,71 5,29"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth={shapeStroke}
                       strokeDasharray={shapeDash}
                       className="transition-all duration-300"
@@ -3789,10 +3801,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'folder' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,15 L35,15 L45,28 L90,28 L90,85 L10,85 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M10,15 L35,15 L45,28 L90,28 L90,85 L10,85 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3802,20 +3814,20 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 {shapeType === 'sun' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
                     <circle cx="50" cy="50" r="22" fill={shapeBg} stroke={shapeBorder} strokeWidth="1.5" />
-                    <path 
-                      d="M50,8 L50,18 M50,82 L50,92 M8,50 L18,50 M82,50 L92,50 M20,20 L27,27 M73,73 L80,80 M20,80 L27,73 M73,27 L80,20" 
-                      stroke={shapeBorder} 
-                      strokeWidth="2" 
-                      strokeLinecap="round" 
+                    <path
+                      d="M50,8 L50,18 M50,82 L50,92 M8,50 L18,50 M82,50 L92,50 M20,20 L27,27 M73,73 L80,80 M20,80 L27,73 M73,27 L80,20"
+                      stroke={shapeBorder}
+                      strokeWidth="2"
+                      strokeLinecap="round"
                     />
                   </svg>
                 )}
                 {shapeType === 'moon' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M75,15 C45,15 25,35 25,60 C25,75 35,90 55,95 C30,90 15,70 15,50 C15,25 35,10 65,10 C70,10 73,12 75,15 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
+                    <path
+                      d="M75,15 C45,15 25,35 25,60 C25,75 35,90 55,95 C30,90 15,70 15,50 C15,25 35,10 65,10 C70,10 73,12 75,15 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
                       strokeWidth="1.5"
                       strokeLinejoin="round"
                       className="transition-all duration-300"
@@ -3824,31 +3836,31 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'lightbulb' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M50,10 C28,10 25,35 32,50 C37,60 40,65 40,75 L60,75 C60,65 63,60 68,50 C75,35 72,10 50,10 Z M38,82 L62,82 M42,90 L58,90" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                    <path
+                      d="M50,10 C28,10 25,35 32,50 C37,60 40,65 40,75 L60,75 C60,65 63,60 68,50 C75,35 72,10 50,10 Z M38,82 L62,82 M42,90 L58,90"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
                   </svg>
                 )}
                 {shapeType === 'sticky' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M10,10 L70,10 L90,30 L90,90 L10,90 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                    <path
+                      d="M10,10 L70,10 L90,30 L90,90 L10,90 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
-                    <path 
-                      d="M70,10 L70,30 L90,30 Z" 
-                      fill={shapeBorder} 
+                    <path
+                      d="M70,10 L70,30 L90,30 Z"
+                      fill={shapeBorder}
                       opacity="0.25"
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
                   </svg>
                 )}
@@ -3862,23 +3874,23 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'funnel' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <polygon 
-                      points="10,10 90,10 60,45 60,85 40,95 40,45" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                    <polygon
+                      points="10,10 90,10 60,45 60,85 40,95 40,45"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
                   </svg>
                 )}
                 {shapeType === 'magnet' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M20,40 C20,15 80,15 80,40 L80,75 L62,75 L62,40 C62,28 38,28 38,40 L38,75 L20,75 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                    <path
+                      d="M20,40 C20,15 80,15 80,40 L80,75 L62,75 L62,40 C62,28 38,28 38,40 L38,75 L20,75 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
                     <rect x="20" y="70" width="18" height="10" fill={shapeBorder} stroke={shapeBorder} strokeWidth="1.5" />
                     <rect x="62" y="70" width="18" height="10" fill={shapeBorder} stroke={shapeBorder} strokeWidth="1.5" />
@@ -3886,23 +3898,23 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 )}
                 {shapeType === 'puzzle' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
-                    <path 
-                      d="M20,20 L40,20 C40,10 60,10 60,20 L80,20 L80,40 C90,40 90,60 80,60 L80,80 L60,80 C60,70 40,70 40,80 L20,80 L20,60 C30,60 30,40 20,40 Z" 
-                      fill={shapeBg} 
-                      stroke={shapeBorder} 
-                      strokeWidth="1.5" 
-                      strokeLinejoin="round" 
+                    <path
+                      d="M20,20 L40,20 C40,10 60,10 60,20 L80,20 L80,40 C90,40 90,60 80,60 L80,80 L60,80 C60,70 40,70 40,80 L20,80 L20,60 C30,60 30,40 20,40 Z"
+                      fill={shapeBg}
+                      stroke={shapeBorder}
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     />
                   </svg>
                 )}
                 {shapeType === 'gear' && (
                   <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible filter drop-shadow-md">
                     <circle cx="50" cy="50" r="22" fill={shapeBg} stroke={shapeBorder} strokeWidth="1.5" />
-                    <path 
-                      d="M50,15 L50,5 M50,95 L50,85 M15,50 L5,50 M95,50 L85,50 M25,25 L18,18 M75,75 L82,82 M25,80 L18,82 M75,25 L82,18" 
-                      stroke={shapeBorder} 
-                      strokeWidth="3" 
-                      strokeLinecap="round" 
+                    <path
+                      d="M50,15 L50,5 M50,95 L50,85 M15,50 L5,50 M95,50 L85,50 M25,25 L18,18 M75,75 L82,82 M25,80 L18,82 M75,25 L82,18"
+                      stroke={shapeBorder}
+                      strokeWidth="3"
+                      strokeLinecap="round"
                     />
                     <circle cx="50" cy="50" r="8" fill="none" stroke={shapeBorder} strokeWidth="1.5" />
                   </svg>
@@ -5217,7 +5229,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                   <LibraryShape id={shapeType} fill={shapeBg} stroke={shapeBorder} strokeWidth={1.1} />
                 )}
               </div>
-              
+
               {/* A shape is a shape. Dropping one used to open a caret inside
                   it, so every star, gear and lightning bolt arrived wearing an
                   empty "Type inside…" box that fought the artwork it sat on and
@@ -5236,23 +5248,22 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         const fontFamily = (obj.style?.fontFamily as string) || "'Inter', sans-serif";
 
         const pad = nodeShape === 'diamond' ? { left: '20%', right: '20%', top: '20%', bottom: '20%' } :
-                    nodeShape === 'circle' ? { left: '15%', right: '15%', top: '15%', bottom: '15%' } :
-                    { left: '12px', right: '12px', top: '8px', bottom: '8px' };
+          nodeShape === 'circle' ? { left: '15%', right: '15%', top: '15%', bottom: '15%' } :
+            { left: '12px', right: '12px', top: '8px', bottom: '8px' };
 
         return (
           <div className={`workflow-node-container ${nodeShape}`} style={{ width: '100%', height: '100%', position: 'relative' }}>
             {/* Background shape */}
             <div className="absolute inset-0 pointer-events-none z-0">
               {(nodeShape === 'pill' || nodeShape === 'circle' || nodeShape === 'square') && (
-                <div 
-                  className={`w-full h-full transition-all duration-300 ${
-                    nodeShape === 'pill' || nodeShape === 'circle' ? 'rounded-full' : 'rounded-xl'
-                  }`} 
-                  style={{ 
-                    backgroundColor: shapeBg, 
-                    border: `1.5px solid ${shapeBorder}`, 
-                    boxShadow: isSelected ? '0 0 12px rgba(var(--accent-rgb), 0.2)' : 'var(--shadow-sm)' 
-                  }} 
+                <div
+                  className={`w-full h-full transition-all duration-300 ${nodeShape === 'pill' || nodeShape === 'circle' ? 'rounded-full' : 'rounded-xl'
+                    }`}
+                  style={{
+                    backgroundColor: shapeBg,
+                    border: `1.5px solid ${shapeBorder}`,
+                    boxShadow: isSelected ? '0 0 12px rgba(var(--accent-rgb), 0.2)' : 'var(--shadow-sm)'
+                  }}
                 />
               )}
               {nodeShape === 'diamond' && (
@@ -5263,7 +5274,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
             </div>
 
             {/* Inner Content Area */}
-            <div 
+            <div
               className="absolute flex items-center justify-center text-center z-10"
               style={{
                 left: pad.left,
@@ -5444,11 +5455,11 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         zIndex: obj.type === 'frame'
           ? (obj.zIndex ?? 0)
           : isDragging ? 1000
-          : timestampOpen ? 999
-          /* A pile orders its own members, and an open one floats over the
-             board — otherwise cards bloom out underneath their neighbours. */
-          : stackSlot ? stackSlot.z
-          : isSelected ? 100 : (obj.zIndex ?? 1),
+            : timestampOpen ? 999
+              /* A pile orders its own members, and an open one floats over the
+                 board — otherwise cards bloom out underneath their neighbours. */
+              : stackSlot ? stackSlot.z
+                : isSelected ? 100 : (obj.zIndex ?? 1),
         cursor: mode === 'connector' ? 'grab' : isEditing ? 'text' : isDragging ? 'grabbing' : 'pointer',
         // Per-object opacity + custom text color set from the selection panel.
         opacity: (obj.style?.opacity as number | undefined) ?? undefined,
@@ -5458,8 +5469,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         background: isPin
           ? 'rgba(0,0,0,0)'
           : (mode === 'connector' || connectorSelectedIds.includes(obj.id))
-          ? (obj.type === 'sticky' ? 'none' : 'var(--bg-card)')
-          : ((obj.type === 'text' || obj.type === 'heading' || obj.type === 'card')
+            ? (obj.type === 'sticky' ? 'none' : 'var(--bg-card)')
+            : ((obj.type === 'text' || obj.type === 'heading' || obj.type === 'card')
               ? ((obj.style?.bgColor as string | undefined) ?? 'rgba(0,0,0,0)')
               : 'rgba(0,0,0,0)'),
         boxShadow: (obj.type === 'arrow' || isPin) ? 'none' : ((connectorSelectedIds.includes(obj.id) || mode === 'connector')
@@ -5470,8 +5481,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         border: (obj.type === 'arrow' || isPin) ? 'none' : (connectorSelectedIds.includes(obj.id)
           ? '3px solid rgba(var(--accent-rgb), 0.8)'
           : mode === 'connector'
-          ? '2px solid rgba(var(--accent-rgb), 0.5)'
-          : 'none'),
+            ? '2px solid rgba(var(--accent-rgb), 0.5)'
+            : 'none'),
         pointerEvents: (mode === 'draw' || mode === 'arrow') ? 'none' : 'auto',
         willChange: 'transform, left, top',
         rotate: obj.rotation || 0,
@@ -5718,11 +5729,10 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
             e.stopPropagation();
             toggleConnectorSelection(obj.id);
           }}
-          className={`absolute -bottom-10 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all ${
-            connectorSelectedIds.includes(obj.id)
+          className={`absolute -bottom-10 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all ${connectorSelectedIds.includes(obj.id)
               ? 'bg-[var(--accent)] text-white shadow-lg'
               : 'bg-white/80 dark:bg-white/10 backdrop-blur-md text-[var(--text-secondary)] border border-[var(--border)] hover:bg-[var(--accent)] hover:text-white'
-          }`}
+            }`}
         >
           {connectorSelectedIds.includes(obj.id) ? 'Selected' : 'Link Card'}
         </button>
@@ -5730,7 +5740,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
 
       {/* Workflow Custom Floating Contextual Hover Buttons */}
       {obj.type === 'workflow-node' && !isDragging && isHovered && !isEditing && (
-        <div 
+        <div
           className="absolute -top-10 left-1/2 -translate-x-1/2 flex gap-2 z-[101] bg-white/95 dark:bg-[var(--bg-secondary)] backdrop-blur-md px-2.5 py-1 rounded-full border border-[#C97B4B]/30 dark:border-white/10 shadow-lg pointer-events-auto items-center animate-fade-in"
           onMouseDown={(e) => e.stopPropagation()}
         >
@@ -5749,7 +5759,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 fontSize: 14,
                 fontFamily: "'Inter', sans-serif"
               };
-              
+
               // Spawn child node to the right
               const newChild = useCanvasStore.getState().addObject({
                 type: 'workflow-node',
@@ -5811,12 +5821,11 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
 
       {/* Mini Action Buttons */}
       {!isDragging && obj.type !== 'workflow-node' && !isPin && (
-        <div 
-          className={`absolute -top-8 flex gap-1.5 z-[101] pb-2 px-2 transition-all duration-200 ${
-            (isHovered && !isEditing) 
-              ? 'opacity-100 pointer-events-auto translate-y-0' 
+        <div
+          className={`absolute -top-8 flex gap-1.5 z-[101] pb-2 px-2 transition-all duration-200 ${(isHovered && !isEditing)
+              ? 'opacity-100 pointer-events-auto translate-y-0'
               : 'opacity-0 pointer-events-none translate-y-1'
-          }`}
+            }`}
           style={getButtonsPosition()}
         >
           {/* Full-view button — opens the whole, uncropped image in a lightbox.
@@ -5844,13 +5853,12 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
             <motion.button
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`w-8 h-8 rounded-full bg-white dark:bg-white/10 border border-[var(--border)] flex items-center justify-center transition-all shadow-md ${
-                obj.style?.isFavorite ? 'text-red-500 border-red-200 bg-red-50 dark:bg-red-500/20 dark:border-red-500/40' : 'text-[var(--text-tertiary)] hover:text-red-500'
-              }`}
+              className={`w-8 h-8 rounded-full bg-white dark:bg-white/10 border border-[var(--border)] flex items-center justify-center transition-all shadow-md ${obj.style?.isFavorite ? 'text-red-500 border-red-200 bg-red-50 dark:bg-red-500/20 dark:border-red-500/40' : 'text-[var(--text-tertiary)] hover:text-red-500'
+                }`}
               onMouseDown={(e) => {
                 e.stopPropagation();
-                updateObject(obj.id, { 
-                  style: { ...obj.style, isFavorite: !obj.style?.isFavorite } 
+                updateObject(obj.id, {
+                  style: { ...obj.style, isFavorite: !obj.style?.isFavorite }
                 });
               }}
               title="Favorite"
@@ -5867,9 +5875,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 }}
-              className={`w-8 h-8 rounded-full bg-white dark:bg-white/10 border border-[var(--border)] flex items-center justify-center transition-all shadow-md ${
-                obj.style?.comment ? 'text-[var(--accent)] border-[var(--accent-light)]' : 'text-[var(--text-tertiary)] hover:text-[var(--accent)]'
-              }`}
+              className={`w-8 h-8 rounded-full bg-white dark:bg-white/10 border border-[var(--border)] flex items-center justify-center transition-all shadow-md ${obj.style?.comment ? 'text-[var(--accent)] border-[var(--accent-light)]' : 'text-[var(--text-tertiary)] hover:text-[var(--accent)]'
+                }`}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
@@ -5914,11 +5921,11 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               const originY = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
               const label = (obj.content || obj.type || 'Card').slice(0, 24);
               const relatedConns = connections.filter(c => c.fromId === obj.id || c.toId === obj.id);
-              addToTrash({ 
-                id: obj.id, 
-                label, 
-                color: obj.style?.color as string | undefined, 
-                originX, 
+              addToTrash({
+                id: obj.id,
+                label,
+                color: obj.style?.color as string | undefined,
+                originX,
                 originY,
                 objectData: obj,
                 connectionsData: relatedConns,

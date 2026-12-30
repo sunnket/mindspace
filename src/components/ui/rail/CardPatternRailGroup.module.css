@@ -4,23 +4,50 @@
   gap: 10px;
 }
 
-.colorGrid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+.colorGrid,
+.sceneGrid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 4px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
 }
 
-.sceneGrid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+.colorGrid::-webkit-scrollbar,
+.sceneGrid::-webkit-scrollbar {
+  display: none;
+}
+
+.colorGrid[data-at-start='false'][data-at-end='false'],
+.sceneGrid[data-at-start='false'][data-at-end='false'] {
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+}
+
+.colorGrid[data-at-start='true'][data-at-end='false'],
+.sceneGrid[data-at-start='true'][data-at-end='false'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+}
+
+.colorGrid[data-at-start='false'][data-at-end='true'],
+.sceneGrid[data-at-start='false'][data-at-end='true'] {
+  mask-image: linear-gradient(to right, transparent 0, #000 20px);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px);
 }
 
 .circleBtn {
   position: relative;
   width: 32px;
   height: 32px;
-  margin: 0 auto;
+  margin: 0;
+  flex-shrink: 0;
+  scroll-snap-align: start;
   border-radius: 9999px;
   border: 2px solid var(--border-strong, rgba(45, 42, 38, 0.18));
   background: var(--well, rgba(45, 42, 38, 0.05));
