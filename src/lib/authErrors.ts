@@ -9,16 +9,14 @@ export type AuthErrorKind =
   | 'unconfirmed'
   | 'rate-limit'
   | 'exists'
-  | 'access'
   | 'unknown';
 
-export type AuthSuggestedMode = 'signin' | 'signup' | 'forgot' | 'magic';
+export type AuthSuggestedMode = 'signin' | 'signup' | 'forgot';
 
 export interface FriendlyAuthError {
   kind: AuthErrorKind;
   message: string;
   canRetry?: boolean;
-  canResend?: boolean;
   suggestMode?: AuthSuggestedMode;
   suggestLabel?: string;
 }
@@ -41,11 +39,6 @@ export function getAuthRedirectOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, '');
 }
 
-/**
- * Reads Supabase auth redirect fragments or query params (`#type=recovery`,
- * `#error=...`, `?error=...`) before they are cleared so expired links and
- * recovery flows open cleanly.
- */
 export function parseAuthHashFeedback(): AuthHashFeedback {
   if (typeof window === 'undefined') return { isRecovery: false };
   const rawHash = window.location.hash.replace(/^#/, '');
@@ -65,8 +58,8 @@ export function parseAuthHashFeedback(): AuthHashFeedback {
     return {
       isRecovery: false,
       errorMessage: isExpired
-        ? 'That email link has expired or was already used. Request a fresh link below.'
-        : description || 'Could not verify that email link. Please try again.',
+        ? 'That reset link expired or was already used. Request a fresh one below.'
+        : description || 'Could not verify that link. Please try again.',
     };
   }
 
@@ -117,7 +110,7 @@ function readErrorFields(error: unknown): { message: string; name: string; statu
 
 export function parseAuthError(
   error: unknown,
-  options?: { isConfigured?: boolean; isOnline?: boolean }
+  options?: { isConfigured?: boolean; isOnline?: boolean; currentMode?: 'signin' | 'signup' | 'forgot' | 'update-password' }
 ): FriendlyAuthError {
   const isConfigured = options?.isConfigured ?? true;
   const isOnline = options?.isOnline ?? (typeof navigator === 'undefined' || navigator.onLine !== false);
@@ -128,7 +121,7 @@ export function parseAuthError(
     return {
       kind: 'config',
       message:
-        'Cloud sign-in is not configured in this environment. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then restart the app.',
+        'Cloud sign-in is not configured in this environment. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
     };
   }
 
@@ -143,7 +136,7 @@ export function parseAuthError(
   if (name === 'AbortError' || /aborted|timeout|timed out/.test(lower)) {
     return {
       kind: 'timeout',
-      message: 'The sign-in server took too long to respond. Please try again.',
+      message: 'The server took too long to respond. Please try again.',
       canRetry: true,
     };
   }
@@ -160,17 +153,16 @@ export function parseAuthError(
   if (/invalid login credentials|invalid email or password/.test(lower)) {
     return {
       kind: 'credentials',
-      message: 'Incorrect email or password. Double-check your details or sign in with a link instead.',
-      suggestMode: 'magic',
-      suggestLabel: 'Email me a sign-in link',
+      message: 'Wrong email or password.',
+      suggestMode: 'signup',
+      suggestLabel: 'New here? Create an account',
     };
   }
 
   if (/email not confirmed/.test(lower)) {
     return {
       kind: 'unconfirmed',
-      message: 'Please confirm your email first — check your inbox or resend the link below.',
-      canResend: true,
+      message: 'This account has an unconfirmed email. Run supabase/schema_simple_auth.sql in Supabase to enable instant sign-in.',
     };
   }
 
@@ -184,31 +176,22 @@ export function parseAuthError(
   if (/already registered|already exists/.test(lower)) {
     return {
       kind: 'exists',
-      message: 'This email already has an account. Sign in instead, or reset your password.',
+      message: 'An account with this email already exists.',
       suggestMode: 'signin',
-      suggestLabel: 'Switch to sign in',
+      suggestLabel: 'Sign in instead',
     };
   }
 
   if (/database error saving new user|not been approved/.test(lower)) {
     return {
-      kind: 'access',
-      message: 'That email is not approved for canvabrains yet. Ask the owner for an access key.',
-    };
-  }
-
-  if (/signups not allowed|otp_disabled|user not found/.test(lower)) {
-    return {
-      kind: 'access',
-      message: 'No approved account found for that email. Sign in with your invited email or request access.',
-      suggestMode: 'signup',
-      suggestLabel: 'Use an access key',
+      kind: 'unknown',
+      message: 'Run supabase/schema_simple_auth.sql once in Supabase SQL Editor to disable the old invite lock.',
     };
   }
 
   return {
     kind: 'unknown',
-    message: message || 'Something went wrong while signing in. Please try again.',
+    message: message || 'Something went wrong. Please try again.',
     canRetry: true,
   };
 }

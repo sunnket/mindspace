@@ -1,15 +1,8 @@
 import type { AuthSuggestedMode } from '@/lib/authErrors';
 
-export type AuthModalMode =
-  | 'signin'
-  | 'magic'
-  | 'signup'
-  | 'forgot'
-  | 'verify-code'
-  | 'update-password'
-  | 'request';
+export type AuthModalMode = 'signin' | 'signup' | 'forgot' | 'update-password';
 
-export type AuthModalInitialMode = 'signin' | 'signup' | 'forgot' | 'update-password';
+export type AuthModalInitialMode = AuthModalMode;
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -22,12 +15,10 @@ export interface AuthAlertProps {
   variant: 'error' | 'success';
   message: string;
   canRetry?: boolean;
-  canResend?: boolean;
   suggestMode?: AuthSuggestedMode;
   suggestLabel?: string;
   busy?: boolean;
   onRetry?: () => void;
-  onResend?: () => void;
   onSwitchMode?: (mode: AuthModalMode) => void;
 }
 

@@ -12,6 +12,7 @@ import {
 
 interface AuthActionResult {
   error: AuthErrorLike | null;
+  autoSignedIn?: boolean;
 }
 
 interface AuthPromptState {
@@ -29,12 +30,9 @@ interface AuthState {
   setSession: (session: Session | null) => void;
   initializeAuth: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
-  signInWithMagicLink: (email: string) => Promise<AuthActionResult>;
-  resendVerification: (email: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   resetPassword: (email: string, redirectTo?: string) => Promise<AuthActionResult>;
-  verifyRecoveryCode: (email: string, code: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
 }
 
@@ -44,9 +42,8 @@ const NOT_CONFIGURED_ERROR: AuthErrorLike = {
     'Cloud sign-in is not configured in this environment. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
 };
 
-const RELOAD_AFTER_SIGNIN_DELAY_MS = 550;
+const RELOAD_AFTER_SIGNIN_DELAY_MS = 500;
 let syncingUserId: string | null = null;
-let suppressRecoveryReload = false;
 
 function toAuthError(err: unknown): AuthErrorLike {
   if (err && typeof err === 'object' && 'message' in err) {
@@ -109,7 +106,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const hashFeedback = parseAuthHashFeedback();
       if (hashFeedback.errorMessage) {
         set({
-          authPrompt: { mode: 'forgot', errorMessage: hashFeedback.errorMessage },
+          authPrompt: { mode: 'signin', errorMessage: hashFeedback.errorMessage },
         });
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       } else if (hashFeedback.isRecovery) {
@@ -137,12 +134,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
 
         if (newSession && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
-          if (suppressRecoveryReload || get().authPrompt?.mode === 'update-password') return;
+          if (get().authPrompt?.mode === 'update-password') return;
           void syncUserWorkspace(newSession.user.id);
         } else if (event === 'SIGNED_OUT') {
           sessionStorage.clear();
           syncingUserId = null;
-          suppressRecoveryReload = false;
         }
       });
     } catch (err) {
@@ -164,48 +160,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       saveLastAuthEmail(cleanedEmail);
       set({ session: data.session, user: data.user, loading: false });
-      return { error: null };
-    } catch (err) {
-      return { error: toAuthError(err) };
-    }
-  },
-
-  signInWithMagicLink: async (email) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
-    const cleanedEmail = normalizeEmail(email);
-
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: cleanedEmail,
-        options: {
-          emailRedirectTo: getAuthRedirectOrigin(),
-          // Keep invite-only enforcement intact: only existing accounts get links.
-          shouldCreateUser: false,
-        },
-      });
-      if (error) return { error: toAuthError(error) };
-
-      saveLastAuthEmail(cleanedEmail);
-      return { error: null };
-    } catch (err) {
-      return { error: toAuthError(err) };
-    }
-  },
-
-  resendVerification: async (email) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
-    const cleanedEmail = normalizeEmail(email);
-
-    try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: cleanedEmail,
-        options: {
-          emailRedirectTo: getAuthRedirectOrigin(),
-        },
-      });
-      if (error) return { error: toAuthError(error) };
-      return { error: null };
+      return { error: null, autoSignedIn: true };
     } catch (err) {
       return { error: toAuthError(err) };
     }
@@ -225,18 +180,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (error) return { error: toAuthError(error) };
 
-      // Anti-enumeration quirk: existing confirmed emails return empty identities.
       if (data.user && data.user.identities && data.user.identities.length === 0) {
         return {
-          error: {
-            message: 'This email is already registered.',
-          },
+          error: { message: 'This email is already registered.' },
         };
       }
 
       saveLastAuthEmail(cleanedEmail);
+
+      // If schema_simple_auth.sql auto-confirmed the row in Postgres while
+      // Supabase's dashboard toggle still returned session=null, sign right in!
+      if (!data.session) {
+        const signInAttempt = await supabase.auth.signInWithPassword({
+          email: cleanedEmail,
+          password,
+        });
+        if (!signInAttempt.error && signInAttempt.data.session) {
+          set({
+            session: signInAttempt.data.session,
+            user: signInAttempt.data.user,
+            loading: false,
+          });
+          return { error: null, autoSignedIn: true };
+        }
+        return { error: null, autoSignedIn: false };
+      }
+
       set({ session: data.session, user: data.user, loading: false });
-      return { error: null };
+      return { error: null, autoSignedIn: true };
     } catch (err) {
       return { error: toAuthError(err) };
     }
@@ -273,8 +244,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(cleanedEmail, {
-        // Use the root origin so it matches Supabase's Site URL directly even
-        // when subpath wildcards (/**) haven't been added to Redirect URLs.
         redirectTo: redirectTo || getAuthRedirectOrigin(),
       });
       if (error) return { error: toAuthError(error) };
@@ -286,36 +255,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  verifyRecoveryCode: async (email, code) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
-    const cleanedEmail = normalizeEmail(email);
-    const cleanedCode = code.trim();
-
-    suppressRecoveryReload = true;
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: cleanedEmail,
-        token: cleanedCode,
-        type: 'recovery',
-      });
-      if (error) {
-        suppressRecoveryReload = false;
-        return { error: toAuthError(error) };
-      }
-      set({ session: data.session, user: data.user, loading: false });
-      return { error: null };
-    } catch (err) {
-      suppressRecoveryReload = false;
-      return { error: toAuthError(err) };
-    }
-  },
-
   updatePassword: async (password) => {
     if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
 
     try {
       const { error } = await supabase.auth.updateUser({ password });
-      if (!error) suppressRecoveryReload = false;
       return { error: error ? toAuthError(error) : null };
     } catch (err) {
       return { error: toAuthError(err) };
