@@ -5,105 +5,96 @@
   overflow: hidden;
   border-radius: inherit;
   z-index: 0;
-  --card-art-ink: var(--accent, #d89a6e);
-  --card-art-rgb: var(--accent-rgb, 216, 154, 110);
-  color: var(--card-art-ink);
-  transition:
-    opacity 240ms ease-out,
-    color 220ms ease-out;
 }
 
-.tintTheme {
-  --card-art-ink: var(--accent, #d89a6e);
-  --card-art-rgb: var(--accent-rgb, 216, 154, 110);
-}
-
-.tintAmber {
-  --card-art-ink: #d89a6e;
-  --card-art-rgb: 216, 154, 110;
-}
-
-.tintRose {
-  --card-art-ink: #e06c88;
-  --card-art-rgb: 224, 108, 136;
-}
-
-.tintSage {
-  --card-art-ink: #3fa67a;
-  --card-art-rgb: 63, 166, 122;
-}
-
-.tintOcean {
-  --card-art-ink: #5b8def;
-  --card-art-rgb: 91, 141, 239;
-}
-
-.tintLilac {
-  --card-art-ink: #9b7bea;
-  --card-art-rgb: 155, 123, 234;
-}
-
-.tintGold {
-  --card-art-ink: #d4a24c;
-  --card-art-rgb: 212, 162, 76;
-}
-
-.wash {
+/* Google Keep velvety matte card fills (Dark default + Light theme adaptation) */
+.solidFill {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(120% 95% at 0% 100%, rgba(var(--card-art-rgb), 0.13) 0%, transparent 62%),
-    radial-gradient(90% 80% at 100% 0%, rgba(var(--card-art-rgb), 0.08) 0%, transparent 58%);
+  transition: background-color 200ms ease-out;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-:global([data-canvas-theme='light']) .wash {
-  background:
-    radial-gradient(120% 95% at 0% 100%, rgba(var(--card-art-rgb), 0.11) 0%, transparent 64%),
-    radial-gradient(90% 80% at 100% 0%, rgba(var(--card-art-rgb), 0.07) 0%, transparent 58%);
+.tintCoral { background-color: #77172e; }
+.tintPeach { background-color: #692b17; }
+.tintSand { background-color: #7c4a03; }
+.tintMint { background-color: #264d3b; }
+.tintSage { background-color: #0c625d; }
+.tintFog { background-color: #256377; }
+.tintStorm { background-color: #284255; }
+.tintDuskPlum { background-color: #472e5b; }
+.tintBlossom { background-color: #6c394f; }
+.tintClay { background-color: #4b443a; }
+.tintChalk { background-color: #232427; }
+
+:global([data-canvas-theme='light']) .tintCoral { background-color: #faafa8; }
+:global([data-canvas-theme='light']) .tintPeach { background-color: #f39f76; }
+:global([data-canvas-theme='light']) .tintSand { background-color: #fff8b8; }
+:global([data-canvas-theme='light']) .tintMint { background-color: #e2f6d3; }
+:global([data-canvas-theme='light']) .tintSage { background-color: #b4ddd3; }
+:global([data-canvas-theme='light']) .tintFog { background-color: #d4e4ed; }
+:global([data-canvas-theme='light']) .tintStorm { background-color: #aeccdc; }
+:global([data-canvas-theme='light']) .tintDuskPlum { background-color: #d3bfdb; }
+:global([data-canvas-theme='light']) .tintBlossom { background-color: #f6e2dd; }
+:global([data-canvas-theme='light']) .tintClay { background-color: #e9e3d4; }
+:global([data-canvas-theme='light']) .tintChalk { background-color: #efeff1; }
+
+/* Single corner illustration container — strictly < 38% of the card, whisper-low opacity */
+.cornerArt {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 38%;
+  max-width: 164px;
+  height: 56%;
+  max-height: 144px;
+  opacity: 0.15;
+  mask-image: radial-gradient(100% 100% at 100% 100%, rgba(0, 0, 0, 1) 14%, rgba(0, 0, 0, 0.42) 60%, transparent 95%);
+  -webkit-mask-image: radial-gradient(100% 100% at 100% 100%, rgba(0, 0, 0, 1) 14%, rgba(0, 0, 0, 0.42) 60%, transparent 95%);
+  transition: opacity 220ms ease-out;
 }
 
-.tileSvg {
+:global([data-canvas-theme='light']) .cornerArt {
+  opacity: 0.16;
+}
+
+/* On the wide Hero card, sit quietly in the open lower-center pocket (< 30% of card width)
+   clear of both the left CTA buttons and the right-hand preview recess. */
+.heroArt {
+  position: absolute;
+  left: 27%;
+  bottom: 0;
+  width: 30%;
+  max-width: 248px;
+  height: 76%;
+  max-height: 210px;
+  opacity: 0.14;
+  mask-image: radial-gradient(82% 95% at 50% 100%, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.42) 58%, transparent 95%);
+  -webkit-mask-image: radial-gradient(82% 95% at 50% 100%, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.42) 58%, transparent 95%);
+}
+
+:global([data-canvas-theme='light']) .heroArt {
+  opacity: 0.15;
+}
+
+/* Canvas note card corner art (< 40% of note card, low atmospheric opacity) */
+.noteArt {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 40%;
+  max-width: 160px;
+  height: 44%;
+  max-height: 140px;
+  opacity: 0.17;
+  mask-image: radial-gradient(105% 105% at 100% 100%, rgba(0, 0, 0, 1) 16%, rgba(0, 0, 0, 0.45) 62%, transparent 95%);
+  -webkit-mask-image: radial-gradient(105% 105% at 100% 100%, rgba(0, 0, 0, 1) 16%, rgba(0, 0, 0, 0.45) 62%, transparent 95%);
+}
+
+/* Picker 40px circular thumbnail */
+.thumbArt {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.22;
-  mask-image: radial-gradient(125% 115% at 18% 82%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 54%, rgba(0, 0, 0, 0.18) 100%);
-  -webkit-mask-image: radial-gradient(125% 115% at 18% 82%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 54%, rgba(0, 0, 0, 0.18) 100%);
-}
-
-:global([data-canvas-theme='light']) .tileSvg {
-  opacity: 0.24;
-}
-
-.variantHero .tileSvg {
-  opacity: 0.2;
-  mask-image: linear-gradient(112deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.52) 48%, rgba(0, 0, 0, 0.08) 85%);
-  -webkit-mask-image: linear-gradient(112deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.52) 48%, rgba(0, 0, 0, 0.08) 85%);
-}
-
-.variantNote .tileSvg {
-  opacity: 0.18;
-  mask-image: radial-gradient(130% 120% at 100% 100%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0.16) 100%);
-  -webkit-mask-image: radial-gradient(130% 120% at 100% 100%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0.16) 100%);
-}
-
-.variantThumb .tileSvg {
-  opacity: 0.72;
-  mask-image: none;
-  -webkit-mask-image: none;
-}
-
-.heroWatermark {
-  position: absolute;
-  left: -18px;
-  bottom: -26px;
-  width: 340px;
-  height: 270px;
-  opacity: 0.34;
-  pointer-events: none;
-}
-
-:global([data-canvas-theme='light']) .heroWatermark {
-  opacity: 0.28;
 }

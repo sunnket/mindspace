@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   CARD_PATTERNS,
   CARD_TINTS,
-  getCardPatternMeta,
   type CardPatternId,
   type CardTintId,
   type ResolvedCardStyle,
@@ -20,20 +19,35 @@ interface CardStylePopoverProps {
   variant?: 'pill' | 'icon';
 }
 
+function CheckBadge() {
+  return (
+    <span className={styles.checkBadge} aria-hidden="true">
+      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    </span>
+  );
+}
+
 export default function CardStylePopover({
   value,
   onChange,
   variant = 'icon',
 }: CardStylePopoverProps) {
   const [open, setOpen] = useState(false);
+  const [isLightTheme, setIsLightTheme] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
 
   const isCustomized = value.pattern !== 'none' || value.tint !== 'theme';
-  const activeMeta = getCardPatternMeta(value.pattern);
 
   useEffect(() => {
     if (!open) return;
+    const syncThemeFlag = () => {
+      setIsLightTheme(document.documentElement.dataset.canvasTheme === 'light');
+    };
+    const timer = window.setTimeout(syncThemeFlag, 0);
+
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (btnRef.current?.contains(target) || popRef.current?.contains(target)) return;
@@ -48,6 +62,7 @@ export default function CardStylePopover({
     window.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll, true);
@@ -57,16 +72,17 @@ export default function CardStylePopover({
   useLayoutEffect(() => {
     if (!open || !btnRef.current || !popRef.current) return;
     const rect = btnRef.current.getBoundingClientRect();
-    const popW = 296;
-    const popH = 318;
-    const left = Math.max(12, Math.min(rect.right - popW, window.innerWidth - popW - 12));
+    const trayW = Math.min(504, window.innerWidth - 20);
+    const trayH = 122;
+    const preferredLeft = variant === 'pill' ? rect.left : rect.right - trayW;
+    const left = Math.max(10, Math.min(preferredLeft, window.innerWidth - trayW - 10));
     const below = rect.bottom + 8;
     const top =
-      below + popH <= window.innerHeight - 12
+      below + trayH <= window.innerHeight - 10
         ? below
-        : Math.max(12, rect.top - popH - 8);
+        : Math.max(10, rect.top - trayH - 8);
     popRef.current.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
-  }, [open]);
+  }, [open, variant]);
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -87,22 +103,22 @@ export default function CardStylePopover({
         ref={btnRef}
         type="button"
         onClick={handleToggle}
-        title={`Card pattern: ${activeMeta.label}`}
-        aria-label="Customize card pattern and accent"
+        title="Background options"
+        aria-label="Background options"
         aria-expanded={open}
         className={
           variant === 'pill'
-            ? `${styles.triggerPill} ${isCustomized || open ? styles.triggerPillActive : ''}`
+            ? `${styles.triggerHero} ${isCustomized || open ? styles.triggerHeroActive : ''}`
             : `${styles.triggerIcon} ${isCustomized || open ? styles.triggerIconActive : ''}`
         }
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="4" />
-          <path d="M12 7.5 L13.1 10.4 L16 11.5 L13.1 12.6 L12 15.5 L10.9 12.6 L8 11.5 L10.9 10.4 Z" />
+        {/* Google Keep style minimal artist palette icon */}
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.68-.75 1.68-1.68 0-.43-.17-.83-.44-1.13-.27-.29-.43-.68-.43-1.12 0-.93.75-1.68 1.68-1.68H16.5C19.54 16.39 22 13.93 22 10.89 22 5.98 17.52 2 12 2z" />
+          <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
+          <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="8" r="1.1" fill="currentColor" stroke="none" />
         </svg>
-        {variant === 'pill' && (
-          <span>{value.pattern === 'none' ? 'Card pattern' : activeMeta.label}</span>
-        )}
       </button>
 
       {typeof document !== 'undefined' &&
@@ -117,75 +133,78 @@ export default function CardStylePopover({
               >
                 <motion.div
                   role="dialog"
-                  aria-label="Card pattern and theme"
-                  className={styles.popover}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  aria-label="Card background options"
+                  className={styles.tray}
+                  initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <div className={styles.header}>
-                    <span className={styles.heading}>Card Pattern</span>
-                    {isCustomized && (
-                      <button
-                        type="button"
-                        className={styles.resetBtn}
-                        onClick={() => onChange({ pattern: 'none', tint: 'theme' })}
-                      >
-                        Reset
-                      </button>
-                    )}
+                  {/* Row 1: Google Keep Solid Matte Colors */}
+                  <div className={styles.row} role="radiogroup" aria-label="Card color">
+                    {CARD_TINTS.map((tint) => {
+                      const active = value.tint === tint.id;
+                      const swatchFill = isLightTheme ? tint.lightHex : tint.darkHex;
+                      return (
+                        <button
+                          key={tint.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setTint(tint.id)}
+                          title={tint.label}
+                          aria-label={tint.label}
+                          className={`${styles.colorCircle} ${active ? styles.circleActive : ''}`}
+                        >
+                          {tint.id === 'theme' ? (
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                              <line x1="3" y1="3" x2="21" y2="21" />
+                            </svg>
+                          ) : (
+                            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                              <circle cx="14" cy="14" r="14" fill={swatchFill} />
+                            </svg>
+                          )}
+                          {active && <CheckBadge />}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <div className={styles.patternGrid}>
+                  <div className={styles.divider} />
+
+                  {/* Row 2: Google Keep Minimalist Atmospheric Scenes */}
+                  <div className={styles.row} role="radiogroup" aria-label="Card background illustration">
                     {CARD_PATTERNS.map((pat) => {
                       const active = value.pattern === pat.id;
                       return (
                         <button
                           key={pat.id}
                           type="button"
+                          role="radio"
+                          aria-checked={active}
                           onClick={() => setPattern(pat.id)}
-                          title={pat.subtitle}
-                          className={`${styles.patternTile} ${active ? styles.patternTileActive : ''}`}
+                          title={pat.label}
+                          aria-label={pat.label}
+                          className={`${styles.sceneCircle} ${active ? styles.circleActive : ''}`}
                         >
-                          <div className={styles.thumbWell}>
+                          <span className={styles.sceneClip}>
                             {pat.id === 'none' ? (
-                              <span className={styles.cleanDash}>None</span>
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="3" />
+                                <circle cx="8.5" cy="8.5" r="1.4" />
+                                <path d="M21 15l-5-5L5 21" />
+                                <line x1="2" y1="2" x2="22" y2="22" />
+                              </svg>
                             ) : (
-                              <CardPatternLayer pattern={pat.id} tint={value.tint} variant="thumb" />
+                              <CardPatternLayer pattern={pat.id} variant="thumb" />
                             )}
-                          </div>
-                          <span className={styles.tileName}>{pat.label}</span>
+                          </span>
+                          {active && <CheckBadge />}
                         </button>
                       );
                     })}
-                  </div>
-
-                  <div className={styles.tintSection}>
-                    <span className={styles.heading}>Card Note Theme</span>
-                    <div className={styles.tintRow}>
-                      {CARD_TINTS.map((tint) => {
-                        const active = value.tint === tint.id;
-                        const fillHex = tint.hex || 'var(--accent)';
-                        return (
-                          <button
-                            key={tint.id}
-                            type="button"
-                            onClick={() => setTint(tint.id)}
-                            title={tint.label}
-                            aria-label={tint.label}
-                            className={`${styles.tintSwatch} ${active ? styles.tintSwatchActive : ''}`}
-                          >
-                            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                              <circle cx="8" cy="8" r="7" fill={fillHex} />
-                              {tint.id === 'theme' && (
-                                <circle cx="8" cy="8" r="3" fill="var(--bg-primary)" />
-                              )}
-                            </svg>
-                          </button>
-                        );
-                      })}
-                    </div>
                   </div>
                 </motion.div>
               </div>
