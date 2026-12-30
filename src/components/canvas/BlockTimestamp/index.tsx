@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatAbsoluteTime, formatCompactCreatedTime } from '@/lib/blockTimestamps';
+import {
+  formatAbsoluteTime,
+  formatCompactCreatedTime,
+  toTimestampMs,
+} from '@/lib/blockTimestamps';
 import BlockTimestampPopover from './BlockTimestampPopover';
 import ClockIcon from './ClockIcon';
 import type { BlockTimestampProps } from './types';
@@ -31,6 +35,7 @@ function BlockTimestamp({
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const isInsideCorner = objectType === 'frame' || objectType === 'mirror';
+  const alignLeft = objectType === 'text' || objectType === 'heading';
   const effectiveOpen = isOpen && !blocked;
   const isShowing = !blocked && (visible || effectiveOpen);
 
@@ -69,11 +74,18 @@ function BlockTimestamp({
     };
   }, [effectiveOpen]);
 
-  if (!Number.isFinite(createdAt) || createdAt <= 0) return null;
+  const parsedUpdated = toTimestampMs(updatedAt);
+  const parsedEdited = toTimestampMs(editedAt);
+  const resolvedCreated = toTimestampMs(createdAt) ?? parsedUpdated ?? parsedEdited;
+  if (!resolvedCreated) return null;
 
-  const compactCreated = formatCompactCreatedTime(createdAt, now);
-  const fullCreated = formatAbsoluteTime(createdAt);
-  const positionClass = isInsideCorner ? 'bottom-2 right-2' : '-bottom-6 right-0';
+  const compactCreated = formatCompactCreatedTime(resolvedCreated, now);
+  const fullCreated = formatAbsoluteTime(resolvedCreated);
+  const positionClass = isInsideCorner
+    ? 'bottom-2 right-2'
+    : alignLeft
+      ? '-bottom-6 left-0'
+      : '-bottom-6 right-0';
 
   const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -124,11 +136,12 @@ function BlockTimestamp({
         {effectiveOpen && (
           <BlockTimestampPopover
             key="popover"
-            createdAt={createdAt}
-            updatedAt={updatedAt}
-            editedAt={editedAt}
+            createdAt={resolvedCreated}
+            updatedAt={parsedUpdated}
+            editedAt={parsedEdited}
             now={now}
             placeAbove={isInsideCorner}
+            alignLeft={alignLeft}
           />
         )}
       </AnimatePresence>

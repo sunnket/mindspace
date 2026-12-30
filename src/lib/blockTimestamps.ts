@@ -37,6 +37,27 @@ export interface BlockEditStatus {
   timestamp: number | null;
 }
 
+/**
+ * Normalizes epoch millis, epoch seconds, numeric strings (Postgres bigint),
+ * or ISO timestamp strings into valid JS epoch milliseconds.
+ */
+export function toTimestampMs(raw: unknown): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw < 1e11 ? Math.round(raw * 1000) : raw;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    const asNum = Number(trimmed);
+    if (Number.isFinite(asNum) && asNum > 0) {
+      return asNum < 1e11 ? Math.round(asNum * 1000) : asNum;
+    }
+    const parsed = Date.parse(trimmed);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return undefined;
+}
+
 function valuesDiffer(prevValue: unknown, nextValue: unknown): boolean {
   if (Object.is(prevValue, nextValue)) return false;
   if (

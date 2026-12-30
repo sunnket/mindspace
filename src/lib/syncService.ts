@@ -11,6 +11,7 @@ import {
   getAbsoluteAllConnections,
 } from './db';
 import { toast } from '@/store/toastStore';
+import { toTimestampMs } from './blockTimestamps';
 
 /**
  * Cloud persistence discipline
@@ -325,11 +326,14 @@ export async function deleteCloudCanvas(id: string) {
 
 function cloudToObject(o: Record<string, unknown>, local?: CanvasObjectData): CanvasObjectData {
   const cloudContent = typeof o.content === 'string' ? o.content : '';
-  const cloudEditedAt = typeof o.edited_at === 'number' ? o.edited_at : undefined;
+  const cloudEditedAt = toTimestampMs(o.edited_at);
   const preservedEditedAt =
     cloudEditedAt === undefined && local?.editedAt !== undefined && cloudContent === local.content
       ? local.editedAt
       : cloudEditedAt;
+  const resolvedUpdatedAt = toTimestampMs(o.updated_at) ?? toTimestampMs(local?.updatedAt) ?? Date.now();
+  const resolvedCreatedAt =
+    toTimestampMs(o.created_at) ?? toTimestampMs(local?.createdAt) ?? resolvedUpdatedAt;
 
   return {
     id: String(o.id),
@@ -344,8 +348,8 @@ function cloudToObject(o: Record<string, unknown>, local?: CanvasObjectData): Ca
     zIndex: typeof o.z_index === 'number' ? o.z_index : 1,
     rotation: typeof o.rotation === 'number' && o.rotation !== 0 ? o.rotation : undefined,
     locked: Boolean(o.locked),
-    createdAt: typeof o.created_at === 'number' ? o.created_at : (local?.createdAt ?? Date.now()),
-    updatedAt: typeof o.updated_at === 'number' ? o.updated_at : (local?.updatedAt ?? Date.now()),
+    createdAt: resolvedCreatedAt,
+    updatedAt: resolvedUpdatedAt,
     editedAt: preservedEditedAt,
   };
 }

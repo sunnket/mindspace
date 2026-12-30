@@ -1,7 +1,7 @@
 import type { CanvasObjectData } from '@/lib/db';
 
 export interface BlockTimestampProps {
-  createdAt: number;
+  createdAt?: number;
   updatedAt?: number;
   editedAt?: number;
   objectType: CanvasObjectData['type'];
@@ -16,4 +16,5 @@ export interface BlockTimestampPopoverProps {
   editedAt?: number;
   now: number;
   placeAbove: boolean;
+  alignLeft: boolean;
 }
