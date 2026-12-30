@@ -9,6 +9,7 @@ import {
 } from '@/lib/blockTimestamps';
 import BlockTimestampPopover from './BlockTimestampPopover';
 import ClockIcon from './ClockIcon';
+import styles from './BlockTimestamp.module.css';
 import type { BlockTimestampProps } from './types';
 
 const CLOCK_TICK_MS = 30_000;
@@ -82,10 +83,10 @@ function BlockTimestamp({
   const compactCreated = formatCompactCreatedTime(resolvedCreated, now);
   const fullCreated = formatAbsoluteTime(resolvedCreated);
   const positionClass = isInsideCorner
-    ? 'bottom-2 right-2'
+    ? styles.posInside
     : alignLeft
-      ? '-bottom-6 left-0'
-      : '-bottom-6 right-0';
+      ? styles.posLeft
+      : styles.posRight;
 
   const handleToggle = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -97,7 +98,7 @@ function BlockTimestamp({
   return (
     <div
       ref={wrapperRef}
-      className={`block-timestamp absolute ${positionClass} ${effectiveOpen ? 'z-[120]' : 'z-[95]'}`}
+      className={`block-timestamp ${styles.wrapper} ${positionClass} ${effectiveOpen ? 'z-[120]' : 'z-[95]'}`}
       onMouseEnter={() => setNow(Date.now())}
       onMouseDown={stopEvent}
       onPointerDown={stopEvent}
@@ -120,11 +121,7 @@ function BlockTimestamp({
             onPointerDown={stopEvent}
             onClick={handleToggle}
             onDoubleClick={stopEvent}
-            className={`flex h-[18px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-1.5 text-[9.5px] font-medium leading-none tabular-nums shadow-[var(--shadow-sm)] backdrop-blur-md transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 active:scale-95 ${
-              effectiveOpen
-                ? 'border-[var(--accent)]/45 bg-[var(--bg-secondary)] text-[var(--accent)]'
-                : 'border-[var(--border)] bg-[var(--bg-secondary)]/90 text-[var(--text-tertiary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+            className={`${styles.pill} ${effectiveOpen ? styles.pillActive : ''}`}
           >
             <ClockIcon />
             <span>Created {compactCreated}</span>

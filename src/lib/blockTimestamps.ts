@@ -77,14 +77,21 @@ function valuesDiffer(prevValue: unknown, nextValue: unknown): boolean {
 
 /**
  * Returns true when an update mutates a block's content or meaningful style
- * (as opposed to moving, resizing, reordering, or toggling transient chrome).
+ * (as opposed to moving, resizing, reordering, toggling transient chrome,
+ * or filling in a brand-new blank block for the very first time).
  */
 export function isContentEditUpdate(
   prev: CanvasObjectData,
   updates: Partial<CanvasObjectData>
 ): boolean {
   if (updates.content !== undefined && updates.content !== prev.content) {
-    return true;
+    const isInitialFill =
+      prev.content.trim() === '' &&
+      prev.editedAt === undefined &&
+      !updates.style;
+    if (!isInitialFill) {
+      return true;
+    }
   }
   if (!updates.style) return false;
 
