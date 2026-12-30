@@ -47,6 +47,29 @@ async function upsertResilient(table: string, rows: Record<string, unknown>[]): 
   }
 }
 
+async function upsertCanvasObjectsResilient(rows: Record<string, unknown>[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
+    const chunk = rows.slice(i, i + UPSERT_CHUNK);
+    const { error } = await supabase.from('canvas_objects').upsert(chunk);
+    if (!error) continue;
+
+    // Older Supabase projects may not have run schema_block_timestamps.sql yet.
+    if (error.message.includes('edited_at')) {
+      const fallbackChunk = chunk.map(({ edited_at: _omitted, ...rest }) => {
+        void _omitted;
+        return rest;
+      });
+      await upsertResilient('canvas_objects', fallbackChunk);
+      continue;
+    }
+
+    for (const row of chunk) {
+      const { error: rowErr } = await supabase.from('canvas_objects').upsert(row);
+      if (rowErr) console.error(`[sync] canvas_objects row ${String(row.id)} skipped: ${rowErr.message}`);
+    }
+  }
+}
+
 function mapObject(o: CanvasObjectData, canvasId: string, userId: string) {
   return {
     id: o.id,
@@ -64,7 +87,8 @@ function mapObject(o: CanvasObjectData, canvasId: string, userId: string) {
     rotation: o.rotation || 0,
     locked: o.locked || false,
     created_at: o.createdAt,
-    updated_at: o.updatedAt || Date.now(),
+    updated_at: o.updatedAt || o.createdAt || Date.now(),
+    edited_at: o.editedAt ?? null,
   };
 }
 function mapStroke(s: DrawingStroke, canvasId: string, userId: string) {
@@ -184,7 +208,7 @@ async function doUpsert(p: Payload): Promise<void> {
   await upsertCanvasRow(p.state, p.canvasId, p.userId);
 
   const objs = p.objects.filter((o) => belongs(o.parentId)).map((o) => mapObject(o, p.canvasId, p.userId));
-  if (objs.length) await upsertResilient('canvas_objects', objs);
+  if (objs.length) await upsertCanvasObjectsResilient(objs);
 
   const strokes = p.strokes.filter((s) => belongs(s.parentId)).map((s) => mapStroke(s, p.canvasId, p.userId));
   if (strokes.length) await upsertResilient('drawing_strokes', strokes);
@@ -299,22 +323,30 @@ export async function deleteCloudCanvas(id: string) {
   await supabase.from('canvases').delete().eq('id', id);
 }
 
-function cloudToObject(o: Record<string, any>): CanvasObjectData {
+function cloudToObject(o: Record<string, unknown>, local?: CanvasObjectData): CanvasObjectData {
+  const cloudContent = typeof o.content === 'string' ? o.content : '';
+  const cloudEditedAt = typeof o.edited_at === 'number' ? o.edited_at : undefined;
+  const preservedEditedAt =
+    cloudEditedAt === undefined && local?.editedAt !== undefined && cloudContent === local.content
+      ? local.editedAt
+      : cloudEditedAt;
+
   return {
-    id: o.id,
-    parentId: o.parent_id || undefined,
-    type: o.type,
-    x: o.x,
-    y: o.y,
-    width: o.width,
-    height: o.height,
-    content: o.content || '',
-    style: o.style,
-    zIndex: o.z_index,
-    rotation: o.rotation || undefined,
-    locked: o.locked,
-    createdAt: o.created_at,
-    updatedAt: o.updated_at,
+    id: String(o.id),
+    parentId: typeof o.parent_id === 'string' ? o.parent_id : undefined,
+    type: o.type as CanvasObjectData['type'],
+    x: Number(o.x),
+    y: Number(o.y),
+    width: Number(o.width),
+    height: Number(o.height),
+    content: cloudContent,
+    style: (o.style as Record<string, unknown> | undefined) ?? undefined,
+    zIndex: typeof o.z_index === 'number' ? o.z_index : 1,
+    rotation: typeof o.rotation === 'number' && o.rotation !== 0 ? o.rotation : undefined,
+    locked: Boolean(o.locked),
+    createdAt: typeof o.created_at === 'number' ? o.created_at : (local?.createdAt ?? Date.now()),
+    updatedAt: typeof o.updated_at === 'number' ? o.updated_at : (local?.updatedAt ?? Date.now()),
+    editedAt: preservedEditedAt,
   };
 }
 
@@ -372,7 +404,7 @@ export async function pullCloudToLocal(userId: string): Promise<boolean> {
     for (const o of objectsRes.data || []) {
       const local = localObjects.get(o.id);
       if (local && (local.updatedAt ?? 0) > (o.updated_at ?? 0)) continue;
-      objectsToSave.push(cloudToObject(o));
+      objectsToSave.push(cloudToObject(o, local));
     }
     if (objectsToSave.length) await saveObjects(objectsToSave);
 
@@ -428,7 +460,7 @@ export async function pushAllLocalToCloud(userId: string) {
     }
 
     if (allObjects.length > 0) {
-      await upsertResilient('canvas_objects', allObjects.map((o) => mapObject(o, o.parentId || 'root', userId)));
+      await upsertCanvasObjectsResilient(allObjects.map((o) => mapObject(o, o.parentId || 'root', userId)));
     }
     if (allStrokes.length > 0) {
       await upsertResilient('drawing_strokes', allStrokes.map((s) => mapStroke(s, s.parentId || 'root', userId)));

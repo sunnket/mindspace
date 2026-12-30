@@ -1666,7 +1666,8 @@ html, body {
 
 /* A PNG/PDF export rasterizes this very DOM at 1:1, so it must never inherit
    the camera's summaries — see captureBoard() in lib/exportBoard.ts. */
-.canvas-world.exporting .semantic-gist {
+.canvas-world.exporting .semantic-gist,
+.canvas-world.exporting .block-timestamp {
   display: none;
 }
 

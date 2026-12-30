@@ -28,6 +28,7 @@ export interface CanvasObjectData {
   locked?: boolean;
   createdAt: number;
   updatedAt: number;
+  editedAt?: number;
 }
 
 export interface DrawingStroke {
@@ -199,16 +200,26 @@ export async function getDB(): Promise<IDBPDatabase<MindSpaceDB>> {
 export async function saveObject(obj: CanvasObjectData): Promise<void> {
   if (isCollabSessionId(obj.parentId)) return;
   const db = await getDB();
-  await db.put('objects', { ...obj, updatedAt: Date.now() });
+  const now = Date.now();
+  await db.put('objects', {
+    ...obj,
+    createdAt: obj.createdAt ?? now,
+    updatedAt: obj.updatedAt ?? obj.createdAt ?? now,
+  });
 }
 
 export async function saveObjects(objects: CanvasObjectData[]): Promise<void> {
   const filtered = objects.filter((obj) => !isCollabSessionId(obj.parentId));
   if (filtered.length === 0) return;
   const db = await getDB();
+  const now = Date.now();
   const tx = db.transaction('objects', 'readwrite');
   for (const obj of filtered) {
-    await tx.store.put({ ...obj, updatedAt: Date.now() });
+    await tx.store.put({
+      ...obj,
+      createdAt: obj.createdAt ?? now,
+      updatedAt: obj.updatedAt ?? obj.createdAt ?? now,
+    });
   }
   await tx.done;
 }
@@ -458,7 +469,7 @@ export async function duplicateCanvas(id: string): Promise<string | null> {
   for (const o of objs) {
     const freshId = crypto.randomUUID();
     idMap.set(o.id, freshId);
-    await objTx.store.put({ ...o, id: freshId, parentId: newId, createdAt: now, updatedAt: now });
+    await objTx.store.put({ ...o, id: freshId, parentId: newId, createdAt: now, updatedAt: now, editedAt: undefined });
   }
   await objTx.done;
 
