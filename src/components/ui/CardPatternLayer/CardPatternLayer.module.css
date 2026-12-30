@@ -39,15 +39,15 @@
 :global([data-canvas-theme='light']) .tintClay { background-color: #e9e3d4; }
 :global([data-canvas-theme='light']) .tintChalk { background-color: #efeff1; }
 
-/* Single corner illustration container — strictly < 38% of the card, whisper-low opacity */
+/* Single corner illustration container — strictly <= 40% of the card, whisper-low opacity */
 .cornerArt {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 38%;
-  max-width: 164px;
-  height: 56%;
-  max-height: 144px;
+  width: 40%;
+  max-width: 172px;
+  height: 59%;
+  max-height: 151px;
   opacity: 0.15;
   mask-image: radial-gradient(100% 100% at 100% 100%, rgba(0, 0, 0, 1) 14%, rgba(0, 0, 0, 0.42) 60%, transparent 95%);
   -webkit-mask-image: radial-gradient(100% 100% at 100% 100%, rgba(0, 0, 0, 1) 14%, rgba(0, 0, 0, 0.42) 60%, transparent 95%);
@@ -58,16 +58,16 @@
   opacity: 0.16;
 }
 
-/* On the wide Hero card, sit quietly in the open lower-center pocket (< 30% of card width)
+/* On the wide Hero card, sit quietly in the open lower-center pocket (<= 31.5% of card width)
    clear of both the left CTA buttons and the right-hand preview recess. */
 .heroArt {
   position: absolute;
-  left: 27%;
+  left: 26.25%;
   bottom: 0;
-  width: 30%;
-  max-width: 248px;
-  height: 76%;
-  max-height: 210px;
+  width: 31.5%;
+  max-width: 260px;
+  height: 80%;
+  max-height: 220px;
   opacity: 0.14;
   mask-image: radial-gradient(82% 95% at 50% 100%, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.42) 58%, transparent 95%);
   -webkit-mask-image: radial-gradient(82% 95% at 50% 100%, rgba(0, 0, 0, 0.95) 14%, rgba(0, 0, 0, 0.42) 58%, transparent 95%);
@@ -77,15 +77,15 @@
   opacity: 0.15;
 }
 
-/* Canvas note card corner art (< 40% of note card, low atmospheric opacity) */
+/* Canvas note card corner art (<= 42% of note card, low atmospheric opacity) */
 .noteArt {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 40%;
-  max-width: 160px;
-  height: 44%;
-  max-height: 140px;
+  width: 42%;
+  max-width: 168px;
+  height: 46%;
+  max-height: 147px;
   opacity: 0.17;
   mask-image: radial-gradient(105% 105% at 100% 100%, rgba(0, 0, 0, 1) 16%, rgba(0, 0, 0, 0.45) 62%, transparent 95%);
   -webkit-mask-image: radial-gradient(105% 105% at 100% 100%, rgba(0, 0, 0, 1) 16%, rgba(0, 0, 0, 0.45) 62%, transparent 95%);

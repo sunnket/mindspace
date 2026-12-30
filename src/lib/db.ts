@@ -98,6 +98,12 @@ export interface SkyState {
   names?: Record<string, string>;
 }
 
+export interface HeroPinSpot {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface CanvasState {
   id: string;
   title?: string;
@@ -106,6 +112,8 @@ export interface CanvasState {
   background?: import('./canvasTheme').CanvasBackground;
   camera: { x: number; y: number; zoom: number };
   checkpoint?: { x: number; y: number; zoom: number };
+  /** Optional pinned viewport center + zoom for the Home "Continue" live preview. */
+  heroPin?: HeroPinSpot | null;
   scenes?: Scene[];
   threads?: CommentThread[];
   /** Per-canvas Skill Set — standing rules the AI agent obeys in this canvas. */
@@ -381,6 +389,15 @@ export async function updateCanvasTheme(id: string, themeColor: string): Promise
   const state = await db.get('canvas', id);
   if (state) {
     state.themeColor = themeColor;
+    await db.put('canvas', state);
+  }
+}
+
+export async function updateCanvasHeroPin(id: string, heroPin: HeroPinSpot | null): Promise<void> {
+  const db = await getDB();
+  const state = await db.get('canvas', id);
+  if (state) {
+    state.heroPin = heroPin;
     await db.put('canvas', state);
   }
 }

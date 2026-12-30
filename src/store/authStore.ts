@@ -37,7 +37,43 @@ interface AuthState {
 }
 
 const RELOAD_AFTER_SIGNIN_DELAY_MS = 500;
+const SIGN_OUT_SYNC_DEADLINE_MS = 2000;
+const SIGN_OUT_NETWORK_DEADLINE_MS = 1500;
 let syncingUserId: string | null = null;
+
+function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | 'timeout'> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve('timeout'), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve('timeout');
+      }
+    );
+  });
+}
+
+function clearLocalAuthSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('sb-') && key.includes('-auth-token')) {
+        localStorage.removeItem(key);
+      }
+    }
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('auth_synced_')) {
+        sessionStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage errors in private contexts.
+  }
+}
 
 function toAuthError(err: unknown): AuthErrorLike {
   if (err && typeof err === 'object' && 'message' in err) {
@@ -205,18 +241,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    if (get().loading) return;
     set({ loading: true });
     try {
       const uid = get().user?.id;
       if (uid) {
         try {
-          const { pushAllLocalToCloud } = await import('@/lib/syncService');
-          await pushAllLocalToCloud(uid);
+          const { flushPendingSync } = await import('@/lib/syncService');
+          await flushPendingSync(SIGN_OUT_SYNC_DEADLINE_MS);
         } catch (err) {
           console.error('Final sync before logout failed:', err);
         }
       }
-      await supabase.auth.signOut();
+      const result = await withDeadline(
+        supabase.auth.signOut({ scope: 'local' }),
+        SIGN_OUT_NETWORK_DEADLINE_MS
+      );
+      if (result === 'timeout' || result.error) {
+        clearLocalAuthSession();
+      }
       const { clearAll } = await import('@/lib/db');
       await clearAll();
       const { useChatStore } = await import('@/store/chatStore');

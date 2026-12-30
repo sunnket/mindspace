@@ -11,6 +11,7 @@ import {
   type ResolvedCardStyle,
 } from '@/lib/cardPatterns';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
+import { useHorizontalScroll } from '@/hooks/useHorizontalScroll';
 import styles from './CardStylePopover.module.css';
 
 interface CardStylePopoverProps {
@@ -38,6 +39,8 @@ export default function CardStylePopover({
   const [isLightTheme, setIsLightTheme] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  const colorStripRef = useHorizontalScroll<HTMLDivElement>();
+  const sceneStripRef = useHorizontalScroll<HTMLDivElement>();
 
   const isCustomized = value.pattern !== 'none' || value.tint !== 'theme';
 
@@ -56,7 +59,10 @@ export default function CardStylePopover({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    const onScroll = () => setOpen(false);
+    const onScroll = (e: Event) => {
+      if (popRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
 
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -72,8 +78,8 @@ export default function CardStylePopover({
   useLayoutEffect(() => {
     if (!open || !btnRef.current || !popRef.current) return;
     const rect = btnRef.current.getBoundingClientRect();
-    const trayW = Math.min(504, window.innerWidth - 20);
-    const trayH = 122;
+    const trayW = Math.min(560, window.innerWidth - 20);
+    const trayH = 128;
     const preferredLeft = variant === 'pill' ? rect.left : rect.right - trayW;
     const left = Math.max(10, Math.min(preferredLeft, window.innerWidth - trayW - 10));
     const below = rect.bottom + 8;
@@ -141,7 +147,12 @@ export default function CardStylePopover({
                   transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                 >
                   {/* Row 1: Google Keep Solid Matte Colors */}
-                  <div className={styles.row} role="radiogroup" aria-label="Card color">
+                  <div
+                    ref={colorStripRef}
+                    className={`${styles.row} ${styles.scrollStrip}`}
+                    role="radiogroup"
+                    aria-label="Card color"
+                  >
                     {CARD_TINTS.map((tint) => {
                       const active = value.tint === tint.id;
                       const swatchFill = isLightTheme ? tint.lightHex : tint.darkHex;
@@ -175,7 +186,12 @@ export default function CardStylePopover({
                   <div className={styles.divider} />
 
                   {/* Row 2: Google Keep Minimalist Atmospheric Scenes */}
-                  <div className={styles.row} role="radiogroup" aria-label="Card background illustration">
+                  <div
+                    ref={sceneStripRef}
+                    className={`${styles.row} ${styles.scrollStrip}`}
+                    role="radiogroup"
+                    aria-label="Card background illustration"
+                  >
                     {CARD_PATTERNS.map((pat) => {
                       const active = value.pattern === pat.id;
                       return (

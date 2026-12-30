@@ -8,6 +8,8 @@ import {
   CanvasState,
   CanvasObjectData,
   ConnectionData,
+  DrawingStroke,
+  HeroPinSpot,
   getAllObjects,
   getAllStrokes,
   getAllConnections,
@@ -40,6 +42,7 @@ import CardPatternLayer from '@/components/ui/CardPatternLayer';
 import CardStylePopover from '@/components/ui/CardStylePopover';
 import { supabase } from '@/lib/supabaseClient';
 import { CanvasBlueprint, CanvasCardPreview, Highlight } from './CanvasPreview';
+import ContinueCanvasPreview from './ContinueCanvasPreview';
 import { searchCanvases, type Scored } from '@/lib/canvasSearch';
 import { toast } from '@/store/toastStore';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -64,6 +67,7 @@ type WorkspaceWithStats = CanvasState & {
   connectionCount: number;
   objects: CanvasObjectData[];
   connections: ConnectionData[];
+  strokes: DrawingStroke[];
 };
 
 type SidebarTab = 'home' | 'templates' | 'favorites' | 'images' | 'checkpoints' | 'chat' | 'archive' | 'deleted';
@@ -194,20 +198,20 @@ const ICONS = {
       <defs>
         <mask id="landing-chat-double-bubble-mask">
           <rect x="0" y="0" width="24" height="24" fill="white" />
-          <path 
-            d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292" 
-            fill="black" 
-            stroke="black" 
-            strokeWidth="3.5" 
+          <path
+            d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292"
+            fill="black"
+            stroke="black"
+            strokeWidth="3.5"
           />
         </mask>
       </defs>
-      <path 
-        d="M18.85 12C18.9484 11.5153 19 11.0137 19 10.5C19 6.35786 15.6421 3 11.5 3C7.35786 3 4 6.35786 4 10.5C4 11.3766 4.15039 12.2181 4.42676 13C5.50098 16.0117 3 18 3 18H9.5" 
-        mask="url(#landing-chat-double-bubble-mask)" 
+      <path
+        d="M18.85 12C18.9484 11.5153 19 11.0137 19 10.5C19 6.35786 15.6421 3 11.5 3C7.35786 3 4 6.35786 4 10.5C4 11.3766 4.15039 12.2181 4.42676 13C5.50098 16.0117 3 18 3 18H9.5"
+        mask="url(#landing-chat-double-bubble-mask)"
       />
-      <path 
-        d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292" 
+      <path
+        d="M19.4003 18C19.7837 17.2499 20 16.4002 20 15.5C20 12.4624 17.5376 10 14.5 10C11.4624 10 9 12.4624 9 15.5C9 18.5376 11.4624 21 14.5 21L21 21C21 21 20 20 19.4143 18.0292"
       />
     </Icon>
   ),
@@ -286,6 +290,7 @@ export default function LandingPage() {
           connectionCount: conns.length,
           objects: objs,
           connections: conns,
+          strokes,
         };
       })
     );
@@ -483,21 +488,18 @@ export default function LandingPage() {
     const next = categories[idx === -1 ? 0 : (idx + 1) % categories.length];
     patchWorkspace(ws.id, { category: next });
   };
-  const handleCardStyleChange = useCallback(
-    async (ws: WorkspaceWithStats, nextStyle: ResolvedCardStyle) => {
-      const encoded = encodeCardStyle(nextStyle);
-      setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, themeColor: encoded } : w)));
-      await updateCanvasTheme(ws.id, encoded);
-      if (authUser) {
-        void supabase
-          .from('canvases')
-          .update({ theme_color: encoded })
-          .eq('id', ws.id)
-          .eq('user_id', authUser.id);
-      }
-    },
-    [authUser]
-  );
+  const handleCardStyleChange = async (ws: WorkspaceWithStats, nextStyle: ResolvedCardStyle) => {
+    const encoded = encodeCardStyle(nextStyle);
+    setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, themeColor: encoded } : w)));
+    await updateCanvasTheme(ws.id, encoded);
+    if (authUser) {
+      void supabase
+        .from('canvases')
+        .update({ theme_color: encoded, last_modified: Date.now() })
+        .eq('id', ws.id)
+        .eq('user_id', authUser.id);
+    }
+  };
 
   const handleDuplicate = async (e: React.MouseEvent, ws: WorkspaceWithStats) => {
     e.stopPropagation();
@@ -745,11 +747,11 @@ export default function LandingPage() {
       style={
         homeThemeId === 'ink'
           ? {
-              ['--accent' as string]: '#D89A6E',
-              ['--accent-rgb' as string]: '216, 154, 110',
-              ['--accent-light' as string]: '#E9BE9B',
-              ['--accent-subtle' as string]: 'rgba(216, 154, 110, 0.12)',
-            }
+            ['--accent' as string]: '#D89A6E',
+            ['--accent-rgb' as string]: '216, 154, 110',
+            ['--accent-light' as string]: '#E9BE9B',
+            ['--accent-subtle' as string]: 'rgba(216, 154, 110, 0.12)',
+          }
           : undefined
       }
     >
@@ -859,7 +861,7 @@ export default function LandingPage() {
                   </kbd>
                 )}
               </div>
-              <AuthButton isInline={true} showHomeTheme={true} />
+              <AuthButton isInline={true} />
             </div>
           </header>
 
@@ -878,87 +880,88 @@ export default function LandingPage() {
             {!isLoading && activeSidebarTab === 'home' && continueWorkspace && !searchQuery && (() => {
               const heroStyle = decodeCardStyle(continueWorkspace.themeColor, continueWorkspace.title);
               return (
-              <motion.section
-                key="continue"
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={spring}
-                className="w-full"
-              >
-                <div className="clay-card rounded-[28px] grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8 items-center relative overflow-hidden group" style={CONTINUE_CARD_PAD}>
-                  <CardPatternLayer pattern={heroStyle.pattern} tint={heroStyle.tint} variant="hero" />
-                  {/* soft accent bloom */}
-                  <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(var(--accent-rgb),0.10),transparent_65%)] pointer-events-none" />
+                <motion.section
+                  key="continue"
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={spring}
+                  className="w-full"
+                >
+                  <div className="clay-card rounded-[28px] grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8 items-center relative overflow-hidden group" style={CONTINUE_CARD_PAD}>
+                    <CardPatternLayer pattern={heroStyle.pattern} tint={heroStyle.tint} variant="hero" />
+                    {/* soft accent bloom */}
+                    <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(var(--accent-rgb),0.10),transparent_65%)] pointer-events-none" />
 
-                  <div className="relative z-10 flex flex-col items-start gap-5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-3 w-full">
-                      <span className="inline-flex items-center gap-2 text-[10px] text-[var(--accent)] uppercase font-extrabold tracking-[0.18em]">
-                        <span className="relative flex w-2 h-2">
-                          {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-[var(--accent)] opacity-60 animate-ping" />}
-                          <span className="relative inline-flex w-2 h-2 rounded-full bg-[var(--accent)]" />
+                    <div className="relative z-10 flex flex-col items-start gap-5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-3 w-full">
+                        <span className="inline-flex items-center gap-2 text-[10px] text-[var(--accent)] uppercase font-extrabold tracking-[0.18em]">
+                          <span className="relative flex w-2 h-2">
+                            {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-[var(--accent)] opacity-60 animate-ping" />}
+                            <span className="relative inline-flex w-2 h-2 rounded-full bg-[var(--accent)]" />
+                          </span>
+                          Continue where you left off
                         </span>
-                        Continue where you left off
-                      </span>
+                      </div>
+
+                      <div className="min-w-0 max-w-full">
+                        <h2
+                          onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
+                          className="landing-hero-title text-4xl md:text-5xl leading-[1.02] font-normal tracking-[0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer transition-colors truncate"
+                          style={{ fontFamily: "'Bebas Neue', sans-serif" }}
+                        >
+                          {continueWorkspace.title || 'untitled canvas'}
+                        </h2>
+                        <p className="text-[11px] text-[var(--text-tertiary)] mt-2 font-medium tabular-nums">
+                          edited {getRelativeTime(continueWorkspace.lastModified)} · {continueWorkspace.category || 'personal'}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <StatChip icon={ICONS.cards} label={`${continueWorkspace.objectCount} cards`} />
+                        <StatChip icon={ICONS.sketch} label={`${continueWorkspace.strokeCount} sketches`} />
+                        <StatChip icon={ICONS.thread} label={`${continueWorkspace.connectionCount} threads`} />
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                        <motion.button
+                          onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
+                          whileHover={{ y: -1 }}
+                          whileTap={{ scale: 0.97 }}
+                          transition={spring}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)]/12 text-[var(--accent)] hover:bg-[var(--accent)]/20 border border-[var(--accent)]/15 text-xs font-extrabold tracking-wide cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 shadow-sm"
+                        >
+                          Open canvas {ICONS.arrowRight}
+                        </motion.button>
+                        <CardStylePopover
+                          value={heroStyle}
+                          onChange={(next) => void handleCardStyleChange(continueWorkspace, next)}
+                          variant="pill"
+                        />
+                      </div>
                     </div>
 
-                    <div className="min-w-0 max-w-full">
-                      <h2
-                        onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
-                        className="landing-hero-title text-4xl md:text-5xl leading-[1.02] font-normal tracking-[0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer transition-colors truncate"
-                        style={{ fontFamily: "'Bebas Neue', sans-serif" }}
-                      >
-                        {continueWorkspace.title || 'untitled canvas'}
-                      </h2>
-                      <p className="text-[11px] text-[var(--text-tertiary)] mt-2 font-medium tabular-nums">
-                        edited {getRelativeTime(continueWorkspace.lastModified)} · {continueWorkspace.category || 'personal'}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <StatChip icon={ICONS.cards} label={`${continueWorkspace.objectCount} cards`} />
-                      <StatChip icon={ICONS.sketch} label={`${continueWorkspace.strokeCount} sketches`} />
-                      <StatChip icon={ICONS.thread} label={`${continueWorkspace.connectionCount} threads`} />
-                    </div>
-
-                    <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                      <motion.button
-                        onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
-                        whileHover={{ y: -1 }}
-                        whileTap={{ scale: 0.97 }}
-                        transition={spring}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)]/12 text-[var(--accent)] hover:bg-[var(--accent)]/20 border border-[var(--accent)]/15 text-xs font-extrabold tracking-wide cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 shadow-sm"
-                      >
-                        Open canvas {ICONS.arrowRight}
-                      </motion.button>
-                      <CardStylePopover
-                        value={heroStyle}
-                        onChange={(next) => void handleCardStyleChange(continueWorkspace, next)}
-                        variant="pill"
+                    {/* Interactive live canvas preview (pan, zoom, and pin spot) */}
+                    <div className="relative z-10 clay-inset w-full h-48 md:h-56 rounded-2xl overflow-hidden">
+                      <ContinueCanvasPreview
+                        key={continueWorkspace.id}
+                        canvasId={continueWorkspace.id}
+                        objects={continueWorkspace.objects}
+                        connections={continueWorkspace.connections}
+                        strokes={continueWorkspace.strokes}
+                        camera={continueWorkspace.camera}
+                        background={continueWorkspace.background}
+                        heroPin={continueWorkspace.heroPin}
+                        onOpenCanvas={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
+                        onPinChange={(pin: HeroPinSpot | null) => {
+                          setWorkspaces((prev) =>
+                            prev.map((w) => (w.id === continueWorkspace.id ? { ...w, heroPin: pin } : w))
+                          );
+                        }}
                       />
                     </div>
                   </div>
-
-                  {/* Preview recess */}
-                  <motion.div
-                    onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
-                    whileHover={{ scale: 1.015 }}
-                    transition={spring}
-                    className="relative z-10 clay-inset w-full h-48 md:h-56 rounded-2xl overflow-hidden cursor-pointer"
-                  >
-                    <CanvasCardPreview
-                      objects={continueWorkspace.objects}
-                      connections={continueWorkspace.connections}
-                      height={220}
-                    />
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity bg-gradient-to-t from-[rgba(90,62,40,0.12)] to-transparent flex items-end justify-end p-3 pointer-events-none">
-                      <span className="glass-bar text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full text-[var(--text-primary)]">
-                        open
-                      </span>
-                    </div>
-                  </motion.div>
-                </div>
-              </motion.section>
+                </motion.section>
               );
             })()}
           </AnimatePresence>
@@ -979,48 +982,47 @@ export default function LandingPage() {
                 {[...nonDeleted].sort((a, b) => b.lastModified - a.lastModified).slice(0, 4).map((ws) => {
                   const recentStyle = decodeCardStyle(ws.themeColor, ws.title);
                   return (
-                  <motion.div
-                    key={ws.id}
-                    variants={{ hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: spring } }}
-                    whileHover={{ y: -5 }}
-                    onClick={() => router.push(`/canvas?id=${ws.id}`)}
-                    className="clay-card rounded-3xl overflow-hidden p-3 flex flex-col gap-3 group cursor-pointer relative"
-                  >
-                    <CardPatternLayer pattern={recentStyle.pattern} tint={recentStyle.tint} variant="card" />
-                    <div className="relative z-10 clay-inset h-32 rounded-2xl overflow-hidden">
-                      <CanvasCardPreview objects={ws.objects} connections={ws.connections} height={128} compact />
-                    </div>
-                    <div className="relative z-10 flex justify-between items-center gap-1.5" style={CARD_TEXT_PAD}>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-[15px] font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-                          {ws.title || 'untitled canvas'}
-                        </h4>
-                        <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5 tabular-nums">
-                          {getRelativeTime(ws.lastModified)} · {ws.objectCount} cards
-                        </p>
+                    <motion.div
+                      key={ws.id}
+                      variants={{ hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: spring } }}
+                      whileHover={{ y: -5 }}
+                      onClick={() => router.push(`/canvas?id=${ws.id}`)}
+                      className="clay-card rounded-3xl overflow-hidden p-3 flex flex-col gap-3 group cursor-pointer relative"
+                    >
+                      <CardPatternLayer pattern={recentStyle.pattern} tint={recentStyle.tint} variant="card" />
+                      <div className="relative z-10 clay-inset h-32 rounded-2xl overflow-hidden">
+                        <CanvasCardPreview objects={ws.objects} connections={ws.connections} height={128} compact />
                       </div>
-                      <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <CardStylePopover
-                          value={recentStyle}
-                          onChange={(next) => void handleCardStyleChange(ws, next)}
-                          variant="icon"
-                        />
-                        <motion.button
-                          onClick={(e) => toggleFavorite(e, ws)}
-                          whileTap={{ scale: 1.35 }}
-                          transition={spring}
-                          aria-label={ws.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                          className={`p-2 rounded-full shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                            ws.isFavorite ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
-                          }`}
-                        >
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                          </svg>
-                        </motion.button>
+                      <div className="relative z-10 flex justify-between items-center gap-1.5" style={CARD_TEXT_PAD}>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-[15px] font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                            {ws.title || 'untitled canvas'}
+                          </h4>
+                          <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5 tabular-nums">
+                            {getRelativeTime(ws.lastModified)} · {ws.objectCount} cards
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <CardStylePopover
+                            value={recentStyle}
+                            onChange={(next) => void handleCardStyleChange(ws, next)}
+                            variant="icon"
+                          />
+                          <motion.button
+                            onClick={(e) => toggleFavorite(e, ws)}
+                            whileTap={{ scale: 1.35 }}
+                            transition={spring}
+                            aria-label={ws.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                            className={`p-2 rounded-full shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${ws.isFavorite ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
+                              }`}
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                            </svg>
+                          </motion.button>
+                        </div>
                       </div>
-                    </div>
-                  </motion.div>
+                    </motion.div>
                   );
                 })}
               </motion.div>
@@ -1091,11 +1093,10 @@ export default function LandingPage() {
                       key={cat}
                       onClick={() => setTemplateCategory(cat)}
                       style={CONTROL_PAD}
-                      className={`rounded-full text-[11px] font-extrabold tracking-wide transition-colors cursor-pointer flex items-center gap-2 ${
-                        active
-                          ? 'bg-[var(--accent)]/15 text-[var(--accent)] clay-inset'
-                          : 'clay-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
+                      className={`rounded-full text-[11px] font-extrabold tracking-wide transition-colors cursor-pointer flex items-center gap-2 ${active
+                        ? 'bg-[var(--accent)]/15 text-[var(--accent)] clay-inset'
+                        : 'clay-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
                     >
                       {cat.toLowerCase()}
                       <span style={BADGE_PAD} className="rounded-full bg-black/10 dark:bg-white/10 text-[9px] tabular-nums">
@@ -1254,11 +1255,10 @@ export default function LandingPage() {
                     <button
                       onClick={handleEmptyTrash}
                       style={CONTROL_PAD}
-                      className={`rounded-full text-[11px] font-bold tracking-wide transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 ${
-                        armedEmptyTrash
-                          ? 'bg-red-500 text-white shadow-[0_8px_18px_-6px_rgba(239,68,68,0.6)]'
-                          : 'clay-inset text-red-600/80 hover:text-red-600'
-                      }`}
+                      className={`rounded-full text-[11px] font-bold tracking-wide transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 ${armedEmptyTrash
+                        ? 'bg-red-500 text-white shadow-[0_8px_18px_-6px_rgba(239,68,68,0.6)]'
+                        : 'clay-inset text-red-600/80 hover:text-red-600'
+                        }`}
                     >
                       {armedEmptyTrash ? `Confirm — erase ${trashCount} forever` : 'Empty trash'}
                     </button>
@@ -1299,13 +1299,11 @@ export default function LandingPage() {
                                 aria-selected={effectiveSort === opt.id}
                                 onClick={() => { chooseSort(opt.id); setSortMenuOpen(false); }}
                                 style={MENU_ITEM_PAD}
-                                className={`w-full text-left rounded-xl transition-colors cursor-pointer flex flex-col ${
-                                  effectiveSort === opt.id ? 'bg-[var(--accent)]/15' : 'hover:bg-black/5 dark:hover:bg-white/5'
-                                }`}
+                                className={`w-full text-left rounded-xl transition-colors cursor-pointer flex flex-col ${effectiveSort === opt.id ? 'bg-[var(--accent)]/15' : 'hover:bg-black/5 dark:hover:bg-white/5'
+                                  }`}
                               >
-                                <span className={`text-[11.5px] leading-tight ${
-                                  effectiveSort === opt.id ? 'text-[var(--accent)] font-extrabold' : 'text-[var(--text-primary)] font-bold'
-                                }`}>
+                                <span className={`text-[11.5px] leading-tight ${effectiveSort === opt.id ? 'text-[var(--accent)] font-extrabold' : 'text-[var(--text-primary)] font-bold'
+                                  }`}>
                                   {opt.label}
                                 </span>
                                 <span className="text-[9.5px] font-semibold text-[var(--text-tertiary)] leading-tight" style={{ marginTop: 2 }}>
@@ -1331,9 +1329,8 @@ export default function LandingPage() {
                         aria-selected={layoutMode === mode}
                         onClick={() => setLayoutMode(mode)}
                         style={SEG_BTN_PAD}
-                        className={`relative rounded-full text-[11px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
-                          layoutMode === mode ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
-                        }`}
+                        className={`relative rounded-full text-[11px] font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${layoutMode === mode ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]'
+                          }`}
                       >
                         {layoutMode === mode && (
                           <motion.span
@@ -1390,9 +1387,8 @@ export default function LandingPage() {
                     aria-selected={activeCategory === 'all'}
                     onClick={() => setActiveCategory('all')}
                     style={CONTROL_PAD}
-                    className={`relative inline-flex items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                      activeCategory === 'all' ? 'text-[var(--accent)] font-extrabold' : 'clay-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
+                    className={`relative inline-flex items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${activeCategory === 'all' ? 'text-[var(--accent)] font-extrabold' : 'clay-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
                   >
                     {activeCategory === 'all' && (
                       <motion.span
@@ -1422,9 +1418,8 @@ export default function LandingPage() {
                         }
                       }}
                       style={CONTROL_PAD}
-                      className={`relative inline-flex items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                        activeCategory === cat ? 'text-[var(--accent)] font-extrabold' : 'clay-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
+                      className={`relative inline-flex items-center gap-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${activeCategory === cat ? 'text-[var(--accent)] font-extrabold' : 'clay-inset text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
                     >
                       {activeCategory === cat && (
                         <motion.span
@@ -1475,129 +1470,127 @@ export default function LandingPage() {
                       {filteredList.map((ws) => {
                         const gridCardStyle = decodeCardStyle(ws.themeColor, ws.title);
                         return (
-                        <motion.div
-                          key={ws.id}
-                          layout
-                          initial={{ opacity: 0, scale: 0.94 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.94 }}
-                          transition={spring}
-                          whileHover={{ y: -4 }}
-                          onClick={() => router.push(`/canvas?id=${ws.id}`)}
-                          className="clay-card rounded-3xl overflow-hidden flex flex-col group cursor-pointer relative"
-                          style={GRID_CARD_PAD}
-                        >
-                         <CardPatternLayer pattern={gridCardStyle.pattern} tint={gridCardStyle.tint} variant="card" />
-                         <div className="relative z-10 flex items-center justify-between w-full">
-                          <div className="flex items-center gap-4 min-w-0 flex-1 pr-2">
-                            <button
-                              onClick={(e) => cycleCategory(e, ws)}
-                              title={`Category: ${ws.category || 'personal'} — click to change`}
-                              aria-label={`Change category, currently ${ws.category || 'personal'}`}
-                              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                                ws.category === 'work'
-                                  ? 'bg-[#E0F2FE] text-[#3B7DA8]'
-                                  : ws.category === 'study'
-                                  ? 'bg-[#F3E8FF] text-[#8B5FBF]'
-                                  : ws.category === 'personal'
-                                  ? 'bg-[#FDEBD8] text-[var(--accent)]'
-                                  : 'bg-[#DCFCE7] text-[#15803D]'
-                              } shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_10px_-4px_rgba(90,62,40,0.2)]`}
-                            >
-                              {ws.category === 'work' ? (
-                                <Icon><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></Icon>
-                              ) : ws.category === 'study' ? (
-                                <Icon><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></Icon>
-                              ) : ws.category === 'personal' ? (
-                                <Icon d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                              ) : (
-                                <Icon><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z" /><line x1="7" y1="7" x2="7.01" y2="7" /></Icon>
-                              )}
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              {renamingId === ws.id ? (
-                                <input
-                                  type="text"
-                                  value={renamingTitle}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={(e) => setRenamingTitle(e.target.value)}
-                                  onBlur={() => saveRename(ws.id)}
-                                  onKeyDown={(e) => e.key === 'Enter' && saveRename(ws.id)}
-                                  aria-label="Canvas title"
-                                  className="text-sm font-bold border-b-2 border-[var(--accent)] outline-none bg-transparent w-full"
-                                  autoFocus
-                                />
-                              ) : (
-                                <h4 className="text-[16px] font-semibold truncate group-hover:text-[var(--accent)] transition-colors flex items-center gap-1.5 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
-                                  <span className="truncate">
-                                    <Highlight text={ws.title || 'untitled canvas'} ranges={resultById.get(ws.id)?.titleRanges} />
-                                  </span>
-                                  {ws.isFavorite && (
-                                    <span className="text-[var(--accent)] shrink-0" aria-label="Favorite">
-                                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                                      </svg>
-                                    </span>
-                                  )}
-                                </h4>
-                              )}
-                              <p className="text-[10px] text-[var(--text-secondary)] mt-1 truncate tabular-nums">
-                                {ws.objectCount} cards · {getRelativeTime(ws.lastModified)}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Hover actions */}
-                          <div
-                            className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
-                            onClick={(e) => e.stopPropagation()}
+                          <motion.div
+                            key={ws.id}
+                            layout
+                            initial={{ opacity: 0, scale: 0.94 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.94 }}
+                            transition={spring}
+                            whileHover={{ y: -4 }}
+                            onClick={() => router.push(`/canvas?id=${ws.id}`)}
+                            className="clay-card rounded-3xl overflow-hidden flex flex-col group cursor-pointer relative"
+                            style={GRID_CARD_PAD}
                           >
-                            {activeSidebarTab === 'deleted' ? (
-                              <>
-                                <CardAction label="Restore" onClick={(e) => toggleDelete(e, ws)} icon={ICONS.restore} />
+                            <CardPatternLayer pattern={gridCardStyle.pattern} tint={gridCardStyle.tint} variant="card" />
+                            <div className="relative z-10 flex items-center justify-between w-full">
+                              <div className="flex items-center gap-4 min-w-0 flex-1 pr-2">
                                 <button
-                                  onClick={(e) => handleDeleteForever(e, ws)}
-                                  aria-label={armedDeleteId === ws.id ? 'Confirm permanent delete' : 'Delete forever'}
-                                  className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 ${
-                                    armedDeleteId === ws.id ? 'bg-red-500 text-white' : 'text-red-500/70 hover:text-red-500 hover:bg-red-50'
-                                  }`}
+                                  onClick={(e) => cycleCategory(e, ws)}
+                                  title={`Category: ${ws.category || 'personal'} — click to change`}
+                                  aria-label={`Change category, currently ${ws.category || 'personal'}`}
+                                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${ws.category === 'work'
+                                    ? 'bg-[#E0F2FE] text-[#3B7DA8]'
+                                    : ws.category === 'study'
+                                      ? 'bg-[#F3E8FF] text-[#8B5FBF]'
+                                      : ws.category === 'personal'
+                                        ? 'bg-[#FDEBD8] text-[var(--accent)]'
+                                        : 'bg-[#DCFCE7] text-[#15803D]'
+                                    } shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_10px_-4px_rgba(90,62,40,0.2)]`}
                                 >
-                                  {armedDeleteId === ws.id ? 'sure?' : ICONS.trash}
+                                  {ws.category === 'work' ? (
+                                    <Icon><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></Icon>
+                                  ) : ws.category === 'study' ? (
+                                    <Icon><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></Icon>
+                                  ) : ws.category === 'personal' ? (
+                                    <Icon d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                  ) : (
+                                    <Icon><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z" /><line x1="7" y1="7" x2="7.01" y2="7" /></Icon>
+                                  )}
                                 </button>
-                              </>
-                            ) : (
-                              <>
-                                <CardAction
-                                  label={ws.isFavorite ? 'Unfavorite' : 'Favorite'}
-                                  onClick={(e) => toggleFavorite(e, ws)}
-                                  active={!!ws.isFavorite}
-                                  icon={
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                                    </svg>
-                                  }
-                                />
-                                <CardAction label="Rename" onClick={(e) => startRenaming(e, ws.id, ws.title || '')} icon={ICONS.pencil} />
-                                <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
-                                <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
-                                <CardStylePopover
-                                  value={gridCardStyle}
-                                  onChange={(next) => void handleCardStyleChange(ws, next)}
-                                  variant="icon"
-                                />
-                                <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
-                                <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
-                              </>
-                            )}
-                          </div>
-                         </div>
 
-                          {/* WHY this canvas is in the results — and a way in. */}
-                          <div className="relative z-10">
-                            <SearchHits result={resultById.get(ws.id)} onOpen={openAtBlock} />
-                          </div>
-                        </motion.div>
+                                <div className="min-w-0 flex-1">
+                                  {renamingId === ws.id ? (
+                                    <input
+                                      type="text"
+                                      value={renamingTitle}
+                                      onClick={(e) => e.stopPropagation()}
+                                      onChange={(e) => setRenamingTitle(e.target.value)}
+                                      onBlur={() => saveRename(ws.id)}
+                                      onKeyDown={(e) => e.key === 'Enter' && saveRename(ws.id)}
+                                      aria-label="Canvas title"
+                                      className="text-sm font-bold border-b-2 border-[var(--accent)] outline-none bg-transparent w-full"
+                                      autoFocus
+                                    />
+                                  ) : (
+                                    <h4 className="text-[16px] font-semibold truncate group-hover:text-[var(--accent)] transition-colors flex items-center gap-1.5 tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+                                      <span className="truncate">
+                                        <Highlight text={ws.title || 'untitled canvas'} ranges={resultById.get(ws.id)?.titleRanges} />
+                                      </span>
+                                      {ws.isFavorite && (
+                                        <span className="text-[var(--accent)] shrink-0" aria-label="Favorite">
+                                          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                                          </svg>
+                                        </span>
+                                      )}
+                                    </h4>
+                                  )}
+                                  <p className="text-[10px] text-[var(--text-secondary)] mt-1 truncate tabular-nums">
+                                    {ws.objectCount} cards · {getRelativeTime(ws.lastModified)}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Hover actions */}
+                              <div
+                                className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {activeSidebarTab === 'deleted' ? (
+                                  <>
+                                    <CardAction label="Restore" onClick={(e) => toggleDelete(e, ws)} icon={ICONS.restore} />
+                                    <button
+                                      onClick={(e) => handleDeleteForever(e, ws)}
+                                      aria-label={armedDeleteId === ws.id ? 'Confirm permanent delete' : 'Delete forever'}
+                                      className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 ${armedDeleteId === ws.id ? 'bg-red-500 text-white' : 'text-red-500/70 hover:text-red-500 hover:bg-red-50'
+                                        }`}
+                                    >
+                                      {armedDeleteId === ws.id ? 'sure?' : ICONS.trash}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CardAction
+                                      label={ws.isFavorite ? 'Unfavorite' : 'Favorite'}
+                                      onClick={(e) => toggleFavorite(e, ws)}
+                                      active={!!ws.isFavorite}
+                                      icon={
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                                        </svg>
+                                      }
+                                    />
+                                    <CardAction label="Rename" onClick={(e) => startRenaming(e, ws.id, ws.title || '')} icon={ICONS.pencil} />
+                                    <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
+                                    <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
+                                    <CardStylePopover
+                                      value={gridCardStyle}
+                                      onChange={(next) => void handleCardStyleChange(ws, next)}
+                                      variant="icon"
+                                    />
+                                    <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
+                                    <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* WHY this canvas is in the results — and a way in. */}
+                            <div className="relative z-10">
+                              <SearchHits result={resultById.get(ws.id)} onOpen={openAtBlock} />
+                            </div>
+                          </motion.div>
                         );
                       })}
                     </AnimatePresence>
@@ -1648,89 +1641,87 @@ export default function LandingPage() {
                             const res = resultById.get(ws.id);
                             const rowCardStyle = decodeCardStyle(ws.themeColor, ws.title);
                             return (
-                            <React.Fragment key={ws.id}>
-                            <tr
-                              onClick={() => router.push(`/canvas?id=${ws.id}`)}
-                              className={`hover:bg-[#FAF6F1]/50 dark:hover:bg-white/5 cursor-pointer transition-colors group ${
-                                res && res.hits.length ? '' : 'border-b border-[var(--border)] last:border-b-0'
-                              }`}
-                            >
-                              <td className="font-semibold text-[16px] tracking-tight group-hover:text-[var(--accent)] transition-colors" style={{ ...TABLE_CELL_PAD, fontFamily: "'Playfair Display', serif" }}>
-                                <span className="flex items-center gap-1.5">
-                                  <Highlight text={ws.title || 'untitled canvas'} ranges={res?.titleRanges} />
-                                  {ws.isFavorite && (
-                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--accent)" aria-label="Favorite">
-                                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                                    </svg>
-                                  )}
-                                </span>
-                              </td>
-                              <td style={TABLE_CELL_PAD}>
-                                <span className="px-2.5 py-1 rounded-full text-[9px] uppercase tracking-wider font-extrabold clay-inset text-[var(--text-secondary)]">
-                                  {ws.category || 'personal'}
-                                </span>
-                              </td>
-                              <td className="text-xs text-[var(--text-secondary)] tabular-nums" style={TABLE_CELL_PAD}>
-                                {res && res.totalHits > 0 ? (
-                                  <span className="font-bold text-[var(--accent)]">
-                                    {res.totalHits} matching card{res.totalHits === 1 ? '' : 's'}
-                                  </span>
-                                ) : (
-                                  <>{ws.objectCount} cards · {ws.strokeCount} sketches · {ws.connectionCount} threads</>
-                                )}
-                              </td>
-                              <td className="text-xs text-[var(--text-secondary)] tabular-nums" style={TABLE_CELL_PAD}>{getRelativeTime(ws.lastModified)}</td>
-                              <td className="text-right" style={TABLE_CELL_PAD} onClick={(e) => e.stopPropagation()}>
-                                <div className="flex justify-end gap-0.5">
-                                  {activeSidebarTab === 'deleted' ? (
-                                    <>
-                                      <CardAction label="Restore" onClick={(e) => toggleDelete(e, ws)} icon={ICONS.restore} />
-                                      <button
-                                        onClick={(e) => handleDeleteForever(e, ws)}
-                                        aria-label="Delete forever"
-                                        className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
-                                          armedDeleteId === ws.id ? 'bg-red-500 text-white' : 'text-red-500/70 hover:text-red-500 hover:bg-red-50'
-                                        }`}
-                                      >
-                                        {armedDeleteId === ws.id ? 'sure?' : ICONS.trash}
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <CardAction
-                                        label={ws.isFavorite ? 'Unfavorite' : 'Favorite'}
-                                        onClick={(e) => toggleFavorite(e, ws)}
-                                        active={!!ws.isFavorite}
-                                        icon={
-                                          <svg width="14" height="14" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                                          </svg>
-                                        }
-                                      />
-                                      <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
-                                      <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
-                                      <CardStylePopover
-                                        value={rowCardStyle}
-                                        onChange={(next) => void handleCardStyleChange(ws, next)}
-                                        variant="icon"
-                                      />
-                                      <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
-                                      <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                            {res && res.hits.length > 0 && (
-                              <tr className="border-b border-[var(--border)] last:border-b-0">
-                                {/* The matches, spanning the whole row: a table
+                              <React.Fragment key={ws.id}>
+                                <tr
+                                  onClick={() => router.push(`/canvas?id=${ws.id}`)}
+                                  className={`hover:bg-[#FAF6F1]/50 dark:hover:bg-white/5 cursor-pointer transition-colors group ${res && res.hits.length ? '' : 'border-b border-[var(--border)] last:border-b-0'
+                                    }`}
+                                >
+                                  <td className="font-semibold text-[16px] tracking-tight group-hover:text-[var(--accent)] transition-colors" style={{ ...TABLE_CELL_PAD, fontFamily: "'Playfair Display', serif" }}>
+                                    <span className="flex items-center gap-1.5">
+                                      <Highlight text={ws.title || 'untitled canvas'} ranges={res?.titleRanges} />
+                                      {ws.isFavorite && (
+                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--accent)" aria-label="Favorite">
+                                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                                        </svg>
+                                      )}
+                                    </span>
+                                  </td>
+                                  <td style={TABLE_CELL_PAD}>
+                                    <span className="px-2.5 py-1 rounded-full text-[9px] uppercase tracking-wider font-extrabold clay-inset text-[var(--text-secondary)]">
+                                      {ws.category || 'personal'}
+                                    </span>
+                                  </td>
+                                  <td className="text-xs text-[var(--text-secondary)] tabular-nums" style={TABLE_CELL_PAD}>
+                                    {res && res.totalHits > 0 ? (
+                                      <span className="font-bold text-[var(--accent)]">
+                                        {res.totalHits} matching card{res.totalHits === 1 ? '' : 's'}
+                                      </span>
+                                    ) : (
+                                      <>{ws.objectCount} cards · {ws.strokeCount} sketches · {ws.connectionCount} threads</>
+                                    )}
+                                  </td>
+                                  <td className="text-xs text-[var(--text-secondary)] tabular-nums" style={TABLE_CELL_PAD}>{getRelativeTime(ws.lastModified)}</td>
+                                  <td className="text-right" style={TABLE_CELL_PAD} onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex justify-end gap-0.5">
+                                      {activeSidebarTab === 'deleted' ? (
+                                        <>
+                                          <CardAction label="Restore" onClick={(e) => toggleDelete(e, ws)} icon={ICONS.restore} />
+                                          <button
+                                            onClick={(e) => handleDeleteForever(e, ws)}
+                                            aria-label="Delete forever"
+                                            className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${armedDeleteId === ws.id ? 'bg-red-500 text-white' : 'text-red-500/70 hover:text-red-500 hover:bg-red-50'
+                                              }`}
+                                          >
+                                            {armedDeleteId === ws.id ? 'sure?' : ICONS.trash}
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <CardAction
+                                            label={ws.isFavorite ? 'Unfavorite' : 'Favorite'}
+                                            onClick={(e) => toggleFavorite(e, ws)}
+                                            active={!!ws.isFavorite}
+                                            icon={
+                                              <svg width="14" height="14" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                                              </svg>
+                                            }
+                                          />
+                                          <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
+                                          <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
+                                          <CardStylePopover
+                                            value={rowCardStyle}
+                                            onChange={(next) => void handleCardStyleChange(ws, next)}
+                                            variant="icon"
+                                          />
+                                          <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
+                                          <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
+                                        </>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                                {res && res.hits.length > 0 && (
+                                  <tr className="border-b border-[var(--border)] last:border-b-0">
+                                    {/* The matches, spanning the whole row: a table
                                     column is the wrong shape for a sentence. */}
-                                <td colSpan={5} style={{ padding: '0 24px 14px' }}>
-                                  <SearchHits result={res} onOpen={openAtBlock} bare />
-                                </td>
-                              </tr>
-                            )}
-                            </React.Fragment>
+                                    <td colSpan={5} style={{ padding: '0 24px 14px' }}>
+                                      <SearchHits result={res} onOpen={openAtBlock} bare />
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
                             );
                           })}
                         </tbody>
@@ -1742,23 +1733,23 @@ export default function LandingPage() {
                 <EmptyState
                   icon={
                     activeSidebarTab === 'deleted' ? ICONS.trash :
-                    activeSidebarTab === 'archive' ? ICONS.archive :
-                    activeSidebarTab === 'favorites' ? ICONS.heart :
-                    ICONS.search
+                      activeSidebarTab === 'archive' ? ICONS.archive :
+                        activeSidebarTab === 'favorites' ? ICONS.heart :
+                          ICONS.search
                   }
                   title={
                     searchQuery ? 'Nothing matches' :
-                    activeSidebarTab === 'deleted' ? 'Trash is empty' :
-                    activeSidebarTab === 'archive' ? 'Nothing archived' :
-                    activeSidebarTab === 'favorites' ? 'No favorites yet' :
-                    'No canvases here'
+                      activeSidebarTab === 'deleted' ? 'Trash is empty' :
+                        activeSidebarTab === 'archive' ? 'Nothing archived' :
+                          activeSidebarTab === 'favorites' ? 'No favorites yet' :
+                            'No canvases here'
                   }
                   body={
                     searchQuery ? `No canvas or card matches "${searchQuery}". Try a different word.` :
-                    activeSidebarTab === 'deleted' ? 'Canvases you trash land here for safekeeping until you erase them.' :
-                    activeSidebarTab === 'archive' ? 'Archive canvases you want out of the way but not gone.' :
-                    activeSidebarTab === 'favorites' ? 'Tap the heart on any canvas to pin it here.' :
-                    'Create your first canvas to get started.'
+                      activeSidebarTab === 'deleted' ? 'Canvases you trash land here for safekeeping until you erase them.' :
+                        activeSidebarTab === 'archive' ? 'Archive canvases you want out of the way but not gone.' :
+                          activeSidebarTab === 'favorites' ? 'Tap the heart on any canvas to pin it here.' :
+                            'Create your first canvas to get started.'
                   }
                   action={
                     !searchQuery && activeSidebarTab === 'home'
@@ -1883,9 +1874,8 @@ function SortableTh({
     <th className="text-left" style={TABLE_CELL_PAD} aria-sort={active ? (flipped ? 'ascending' : 'descending') : 'none'}>
       <button
         onClick={onClick}
-        className={`inline-flex items-center gap-1.5 uppercase tracking-[0.15em] font-extrabold text-[10px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 rounded ${
-          active ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-        }`}
+        className={`inline-flex items-center gap-1.5 uppercase tracking-[0.15em] font-extrabold text-[10px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 rounded ${active ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
       >
         {label}
         <svg
@@ -1922,9 +1912,8 @@ function DockButton({
       onClick={onClick}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-        active ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
-      }`}
+      className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${active ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+        }`}
     >
       {active && (
         <motion.span
@@ -1979,9 +1968,8 @@ function TemplateCard({
       whileHover={disabled ? undefined : { y: -5 }}
       transition={spring}
       onClick={disabled ? undefined : onUse}
-      className={`clay-card rounded-3xl overflow-hidden flex flex-col group ${
-        disabled && !busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'
-      }`}
+      className={`clay-card rounded-3xl overflow-hidden flex flex-col group ${disabled && !busy ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+        }`}
       style={{ padding: 12 }}
     >
       {/* Preview */}
@@ -2111,13 +2099,12 @@ function CardAction({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`p-2 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-        danger
-          ? 'text-[var(--text-tertiary)] hover:text-red-500 hover:bg-red-50'
-          : active
+      className={`p-2 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${danger
+        ? 'text-[var(--text-tertiary)] hover:text-red-500 hover:bg-red-50'
+        : active
           ? 'text-[var(--accent)] hover:bg-[var(--accent-subtle)]'
           : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-black/5'
-      }`}
+        }`}
     >
       {icon}
     </button>

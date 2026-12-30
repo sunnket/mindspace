@@ -69,7 +69,9 @@
 
 /* Google Keep two-row horizontal floating background tray */
 .tray {
+  width: min(560px, calc(100vw - 20px));
   max-width: calc(100vw - 20px);
+  box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 18px;
   background: #202124;
@@ -97,12 +99,36 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding: 3px 2px;
+  padding: 5px 4px;
   scrollbar-width: none;
 }
 
 .row::-webkit-scrollbar {
   display: none;
+}
+
+.scrollStrip {
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+.scrollStrip > * {
+  scroll-snap-align: start;
+}
+
+.scrollStrip[data-at-start='false'][data-at-end='false'] {
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+}
+
+.scrollStrip[data-at-start='true'][data-at-end='false'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+}
+
+.scrollStrip[data-at-start='false'][data-at-end='true'] {
+  mask-image: linear-gradient(to right, transparent 0, #000 20px);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px);
 }
 
 .divider {
