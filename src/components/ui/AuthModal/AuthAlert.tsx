@@ -7,17 +7,15 @@ function AuthAlert({
   variant,
   message,
   canRetry,
-  canResend,
   suggestMode,
   suggestLabel,
   busy,
   onRetry,
-  onResend,
   onSwitchMode,
 }: AuthAlertProps) {
   const isError = variant === 'error';
   const hasActions = Boolean(
-    isError && ((canRetry && onRetry) || (canResend && onResend) || (suggestMode && suggestLabel && onSwitchMode))
+    isError && ((canRetry && onRetry) || (suggestMode && suggestLabel && onSwitchMode))
   );
 
   return (
@@ -41,16 +39,6 @@ function AuthAlert({
               className="cursor-pointer rounded-full border border-current/30 bg-current/10 px-2.5 py-1 text-[11px] font-semibold transition-all duration-200 ease-out hover:bg-current/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40 active:scale-95 disabled:opacity-50"
             >
               Try again
-            </button>
-          )}
-          {canResend && onResend && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onResend}
-              className="cursor-pointer rounded-full border border-current/30 bg-current/10 px-2.5 py-1 text-[11px] font-semibold transition-all duration-200 ease-out hover:bg-current/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40 active:scale-95 disabled:opacity-50"
-            >
-              Resend link
             </button>
           )}
           {suggestMode && suggestLabel && onSwitchMode && (
