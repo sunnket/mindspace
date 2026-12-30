@@ -117,11 +117,11 @@ export function parseAuthError(
   const { message, name, status } = readErrorFields(error);
   const lower = message.toLowerCase();
 
-  if (!isConfigured) {
+  if (!isConfigured || /not configured on the server|config_missing/i.test(lower)) {
     return {
       kind: 'config',
       message:
-        'Cloud sign-in is not configured in this environment. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
+        'Cloud sign-in is not configured in this environment. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then redeploy or restart.',
     };
   }
 
@@ -153,9 +153,9 @@ export function parseAuthError(
   if (/invalid login credentials|invalid email or password/.test(lower)) {
     return {
       kind: 'credentials',
-      message: 'Wrong email or password.',
+      message: 'Incorrect password, or no account exists for this email yet.',
       suggestMode: 'signup',
-      suggestLabel: 'New here? Create an account',
+      suggestLabel: 'Create account with these details',
     };
   }
 

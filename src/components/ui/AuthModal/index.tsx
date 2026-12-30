@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/store/authStore';
-import { isSupabaseConfigured } from '@/lib/supabaseClient';
 import {
   getLastAuthEmail,
   isValidEmail,
@@ -76,11 +75,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
       setSuccessMsg('');
       setLoading(false);
       setErrorState(
-        !isSupabaseConfigured
-          ? parseAuthError(null, { isConfigured: false })
-          : initialError
-            ? { kind: 'unknown', message: initialError }
-            : null
+        initialError ? { kind: 'unknown', message: initialError } : null
       );
     }, 0);
     return () => window.clearTimeout(id);
@@ -113,22 +108,17 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
 
   const switchMode = useCallback((next: AuthModalMode) => {
     setMode(next);
-    setErrorState(isSupabaseConfigured ? null : parseAuthError(null, { isConfigured: false }));
+    setErrorState(null);
     setSuccessMsg('');
   }, []);
 
   const showError = useCallback((error: unknown) => {
-    setErrorState(parseAuthError(error, { isConfigured: isSupabaseConfigured }));
+    setErrorState(parseAuthError(error));
   }, []);
 
   const runSubmit = useCallback(async () => {
     setErrorState(null);
     setSuccessMsg('');
-
-    if (!isSupabaseConfigured) {
-      setErrorState(parseAuthError(null, { isConfigured: false }));
-      return;
-    }
 
     const normalized = normalizeEmail(email);
     if (mode !== 'update-password' && !isValidEmail(normalized)) {

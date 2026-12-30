@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { User, Session } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase } from '@/lib/supabaseClient';
 import { pullCloudToLocal, migrateGuestData } from '@/lib/syncService';
 import {
   getAuthRedirectOrigin,
@@ -35,12 +35,6 @@ interface AuthState {
   resetPassword: (email: string, redirectTo?: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
 }
-
-const NOT_CONFIGURED_ERROR: AuthErrorLike = {
-  name: 'ConfigError',
-  message:
-    'Cloud sign-in is not configured in this environment. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.',
-};
 
 const RELOAD_AFTER_SIGNIN_DELAY_MS = 500;
 let syncingUserId: string | null = null;
@@ -97,11 +91,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initializeAuth: async () => {
     if (get().initialized) return;
 
-    if (!isSupabaseConfigured) {
-      set({ loading: false, initialized: true });
-      return;
-    }
-
     try {
       const hashFeedback = parseAuthHashFeedback();
       if (hashFeedback.errorMessage) {
@@ -148,7 +137,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signIn: async (email, password) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
     const cleanedEmail = normalizeEmail(email);
 
     try {
@@ -167,7 +155,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signUp: async (email, password) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
     const cleanedEmail = normalizeEmail(email);
 
     try {
@@ -239,7 +226,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   resetPassword: async (email, redirectTo) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
     const cleanedEmail = normalizeEmail(email);
 
     try {
@@ -256,8 +242,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   updatePassword: async (password) => {
-    if (!isSupabaseConfigured) return { error: NOT_CONFIGURED_ERROR };
-
     try {
       const { error } = await supabase.auth.updateUser({ password });
       return { error: error ? toAuthError(error) : null };
