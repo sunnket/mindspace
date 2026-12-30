@@ -13,12 +13,15 @@ const ALLOWED_TOP_SEGMENTS = new Set(['auth', 'rest', 'storage']);
 const FORWARDED_REQ_HEADERS = [
   'accept',
   'accept-profile',
+  'cache-control',
+  'content-disposition',
   'content-profile',
   'content-type',
   'prefer',
   'range',
   'x-client-info',
   'x-supabase-api-version',
+  'x-upsert',
 ] as const;
 
 const FORWARDED_RES_HEADERS = [

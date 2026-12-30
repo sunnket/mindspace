@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
          there; take them. */
       const lines = cleaned.split('\n');
       const md: { title: string; brief: string }[] = [];
-      const headerRe = /^\s*(?:#{2,4}\s+|(?:\d+[.)]\s*)|[-*]\s+)\**\s*([^*\n:]{3,90?})\**\s*:?\s*$/;
+      const headerRe = /^\s*(?:#{2,4}\s+|(?:\d+[.)]\s*)|[-*]\s+)\**\s*([^*\n:]{3,90}?)\**\s*:?\s*$/;
       for (const raw of lines) {
         const line = raw.replace(/\r$/, '');
         const h = line.match(headerRe);

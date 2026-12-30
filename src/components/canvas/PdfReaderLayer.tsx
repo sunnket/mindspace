@@ -644,7 +644,17 @@ function Reader({ objId }: { objId: string }) {
   const [speech, setSpeech] = useState<Speech>(SPEECH);
   const voices = useVoices();
   const [define, setDefine] = useState(false);
-  const [lookup, setLookup] = useState<null | { word: string; x: number; y: number; loading: boolean; phonetic?: string; defs?: { pos: string; text: string }[]; error?: string }>(null);
+  const [lookup, setLookup] = useState<null | {
+    word: string;
+    x: number;
+    y: number;
+    loading: boolean;
+    phonetic?: string;
+    defs?: { pos: string; text: string }[];
+    synonyms?: string[];
+    didYouMean?: string;
+    error?: string;
+  }>(null);
   const [focusY, setFocusY] = useState(0.5);
   const [focusX, setFocusX] = useState(0.5);
   const toggleBookmarkRef = useRef<null | (() => void)>(null);
@@ -1218,7 +1228,16 @@ function Reader({ objId }: { objId: string }) {
       if (!res.ok) { setLookup({ word, x, y, loading: false, error: data?.error || 'No definition found' }); return; }
       const defs = (data.meanings || []).slice(0, 3).flatMap((m: { partOfSpeech: string; definitions?: { definition: string }[] }) =>
         (m.definitions || []).slice(0, 2).map((d) => ({ pos: m.partOfSpeech, text: d.definition })));
-      setLookup({ word: data.word || word, x, y, loading: false, phonetic: data.phonetic, defs });
+      setLookup({
+        word: data.word || word,
+        x,
+        y,
+        loading: false,
+        phonetic: data.phonetic,
+        defs,
+        synonyms: Array.isArray(data.synonyms) ? data.synonyms.slice(0, 5) : undefined,
+        didYouMean: data.didYouMean,
+      });
     } catch {
       setLookup({ word, x, y, loading: false, error: 'Could not reach the dictionary' });
     }
@@ -2336,9 +2355,9 @@ function SpeakBar({ speech, setSpeech, voices, bottom, total, text }: {
 }
 
 /* ------------------------------- dictionary ------------------------------ */
-function DefineCard({ word, x, y, loading, phonetic, defs, error, onClose }: {
+function DefineCard({ word, x, y, loading, phonetic, defs, synonyms, didYouMean, error, onClose }: {
   word: string; x: number; y: number; loading: boolean; phonetic?: string;
-  defs?: { pos: string; text: string }[]; error?: string; onClose: () => void;
+  defs?: { pos: string; text: string }[]; synonyms?: string[]; didYouMean?: string; error?: string; onClose: () => void;
 }) {
   const left = Math.min(Math.max(16, x - 150), (typeof window !== 'undefined' ? window.innerWidth : 1200) - 316);
   const below = y < (typeof window !== 'undefined' ? window.innerHeight : 800) / 2;
@@ -2346,9 +2365,19 @@ function DefineCard({ word, x, y, loading, phonetic, defs, error, onClose }: {
     <div className="pdfr-define" style={{ left, top: below ? y + 18 : undefined, bottom: below ? undefined : `calc(100% - ${y - 18}px)` }}
       onClick={(e) => e.stopPropagation()} onMouseUp={(e) => e.stopPropagation()}>
       <div className="w">{word} {phonetic && <span>{phonetic}</span>}<i onClick={onClose}>✕</i></div>
+      {didYouMean && <div className="l">Showing closest match: <b>{didYouMean}</b></div>}
       {loading ? <div className="l">Looking it up…</div>
         : error ? <div className="l">{error}</div>
-          : <ol>{(defs || []).map((d, i) => <li key={i}><b>{d.pos}</b> {d.text}</li>)}</ol>}
+          : (
+            <>
+              <ol>{(defs || []).map((d, i) => <li key={i}><b>{d.pos}</b> {d.text}</li>)}</ol>
+              {synonyms && synonyms.length > 0 && (
+                <div className="l" style={{ marginTop: 6, opacity: 0.8 }}>
+                  <b>Synonyms:</b> {synonyms.join(', ')}
+                </div>
+              )}
+            </>
+          )}
     </div>
   );
 }

@@ -94,8 +94,8 @@ function displayRect(blockAspect: number, imageAspect: number, mode: 'contain' |
   const widthLeads = mode === 'contain' ? imageAspect > blockAspect : imageAspect < blockAspect;
   // Fractions of the block, so this can be written straight into CSS percentages
   // and stays correct while the block is being resized.
-  const w = widthLeads ? 1 : (blockAspect / imageAspect);
-  const h = widthLeads ? (imageAspect / blockAspect) : 1;
+  const w = widthLeads ? 1 : (imageAspect / blockAspect);
+  const h = widthLeads ? (blockAspect / imageAspect) : 1;
   return { left: (1 - w) / 2, top: (1 - h) / 2, width: w, height: h };
 }
 

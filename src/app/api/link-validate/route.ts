@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { safeFetch } from '@/lib/safeFetch';
 
 export const runtime = 'nodejs';
 export const maxDuration = 15;
@@ -40,7 +41,7 @@ function parseSpotifyId(urlStr: string): { type: string; id: string } | null {
   } catch { return null; }
 }
 
-async function validateYouTube(url: string, videoId: string): Promise<{ valid: boolean; reason: string; title?: string }> {
+async function validateYouTube(url: string): Promise<{ valid: boolean; reason: string; title?: string }> {
   try {
     const oembed = `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`;
     const res = await fetch(oembed, {
@@ -90,19 +91,18 @@ async function validateGeneric(url: string): Promise<{ valid: boolean; reason: s
     // HEAD first (fast), fall back to GET if the server doesn't support HEAD
     for (const method of ['HEAD', 'GET'] as const) {
       try {
-        const res = await fetch(url, {
+        const res = await safeFetch(url, {
           method,
           headers: { 'User-Agent': UA },
-          signal: AbortSignal.timeout(method === 'HEAD' ? 5000 : TIMEOUT_MS),
-          redirect: 'follow',
+          timeoutMs: method === 'HEAD' ? 5000 : TIMEOUT_MS,
         });
+        void res.body?.cancel();
         if (res.status === 404 || res.status === 410 || res.status === 451) {
           return { valid: false, reason: `Page returned ${res.status}` };
         }
         if (res.ok || res.status === 301 || res.status === 302 || res.status === 308) {
           return { valid: true, reason: 'OK' };
         }
-        // If HEAD failed with a weird status, try GET
         if (method === 'HEAD') continue;
         return { valid: false, reason: `Page returned ${res.status}` };
       } catch (err) {
@@ -130,7 +130,7 @@ export async function GET(req: NextRequest) {
   // Platform-specific validation
   const ytId = parseYouTubeId(parsed.href);
   if (ytId) {
-    const result = await validateYouTube(parsed.href, ytId);
+    const result = await validateYouTube(parsed.href);
     return NextResponse.json({ ...result, platform: 'youtube' });
   }
 

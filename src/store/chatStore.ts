@@ -146,6 +146,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }));
     }
 
+    // Abort subscription if the user switched rooms while messages were loading.
+    if (get().activeRoomId !== roomId) return;
+
     subscribeToRoom(roomId, (msg) => {
       set((state) => {
         const existing = state.messagesByRoom[roomId] || [];
@@ -175,15 +178,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
     try {
       const saved = await sendMessageService(roomId, senderId, trimmed);
-      set((state) => ({
-        messagesByRoom: {
-          ...state.messagesByRoom,
-          [roomId]: (state.messagesByRoom[roomId] || []).map((m) => (m.id === optimistic.id ? saved : m)),
-        },
-        rooms: state.rooms.map((r) =>
-          r.id === roomId ? { ...r, lastMessageAt: saved.createdAt, lastMessagePreview: saved.body.slice(0, 140) } : r
-        ),
-      }));
+      set((state) => {
+        const list = state.messagesByRoom[roomId] || [];
+        const alreadyInList = list.some((m) => m.id === saved.id);
+        const nextList = alreadyInList
+          ? list.filter((m) => m.id !== optimistic.id)
+          : list.map((m) => (m.id === optimistic.id ? saved : m));
+        return {
+          messagesByRoom: { ...state.messagesByRoom, [roomId]: nextList },
+          rooms: state.rooms.map((r) =>
+            r.id === roomId ? { ...r, lastMessageAt: saved.createdAt, lastMessagePreview: saved.body.slice(0, 140) } : r
+          ),
+        };
+      });
     } catch (err) {
       console.error('[chat] sendMessage failed:', err);
       set((state) => ({

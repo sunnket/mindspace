@@ -146,7 +146,7 @@ export function isInCall(): boolean {
  * the next real gesture, and resumes the analyser AudioContext (also born
  * suspended), so voice comes alive the instant anyone clicks anything.
  */
-let gestureUnblockInstalled = false;
+let gestureUnblockHandler: (() => void) | null = null;
 function unblockPlayback() {
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   conns.forEach((entry) => {
@@ -154,12 +154,18 @@ function unblockPlayback() {
   });
 }
 function installGestureUnblock() {
-  if (gestureUnblockInstalled || typeof window === 'undefined') return;
-  gestureUnblockInstalled = true;
-  const handler = () => unblockPlayback();
-  window.addEventListener('pointerdown', handler, true);
-  window.addEventListener('keydown', handler, true);
-  window.addEventListener('touchstart', handler, true);
+  if (gestureUnblockHandler || typeof window === 'undefined') return;
+  gestureUnblockHandler = () => unblockPlayback();
+  window.addEventListener('pointerdown', gestureUnblockHandler, true);
+  window.addEventListener('keydown', gestureUnblockHandler, true);
+  window.addEventListener('touchstart', gestureUnblockHandler, true);
+}
+function removeGestureUnblock() {
+  if (!gestureUnblockHandler || typeof window === 'undefined') return;
+  window.removeEventListener('pointerdown', gestureUnblockHandler, true);
+  window.removeEventListener('keydown', gestureUnblockHandler, true);
+  window.removeEventListener('touchstart', gestureUnblockHandler, true);
+  gestureUnblockHandler = null;
 }
 
 export function leaveAudioCall(): void {
@@ -171,6 +177,7 @@ export function leaveAudioCall(): void {
 /** Full local teardown — also used when the whole session ends. */
 export function teardown(): void {
   inCall = false;
+  removeGestureUnblock();
   for (const id of Array.from(conns.keys())) closeConn(id);
   if (localStream) {
     localStream.getTracks().forEach((t) => t.stop());

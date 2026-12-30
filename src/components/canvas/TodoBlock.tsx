@@ -42,7 +42,7 @@ export default function TodoBlock({ obj }: { obj: CanvasObjectData }) {
     setItems(newItems);
     updateObject(obj.id, {
       content: JSON.stringify(newItems),
-      style: { ...obj.style, todoTitle: newTitle || title }
+      style: { ...obj.style, todoTitle: newTitle !== undefined ? newTitle : title }
     });
   }, [obj.id, obj.style, title, updateObject, items]);
 

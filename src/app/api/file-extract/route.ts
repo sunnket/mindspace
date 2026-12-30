@@ -127,7 +127,7 @@ async function extractPdf(buf: Uint8Array): Promise<Extracted> {
       ?? (res as { total?: number; numpages?: number }).numpages;
     return { text, meta: { kind: 'PDF', pages } };
   } finally {
-    await parser.destroy?.().catch(() => {});
+    await parser.destroy?.().catch(() => { });
   }
 }
 
@@ -240,7 +240,7 @@ async function extractZipLike(buf: Uint8Array, ext: string): Promise<Extracted> 
   }
 
   // Generic archive: list entries and read the text-like ones inline.
-  const entries = (Object.values(zip.files) as any[]).filter((f) => !f.dir);
+  const entries = (Object.values(zip.files) as Array<{ dir: boolean; name: string; async: (t: 'string') => Promise<string> }>).filter((f) => !f.dir);
   const listing = entries.map((f) => f.name).slice(0, 300);
   const parts: string[] = [`Archive contents (${entries.length} files):\n${listing.join('\n')}`];
   let budget = MAX_TEXT;
@@ -272,6 +272,10 @@ export async function POST(req: NextRequest) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'A file field is required' }, { status: 400 });
     }
+    const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json({ error: 'File exceeds the 25MB extraction limit' }, { status: 413 });
+    }
 
     const name = file.name || 'file';
     const ext = extOf(name);
@@ -301,11 +305,12 @@ export async function POST(req: NextRequest) {
       } else if (TEXT_EXTS.has(ext) || mime.startsWith('text/') || mime.includes('json') || mime.includes('xml') || mime.includes('javascript')) {
         extracted = extractText(buf, ext ? `${ext.toUpperCase()} file` : 'Text file');
       } else {
-        // Last resort: try to read it as UTF-8. If it decodes to mostly readable
-        // text, keep it; otherwise report that it's binary with no text layer.
-        const guess = extractText(buf, 'File');
-        const printable = (guess.text.match(/[\x20-\x7E\s]/g)?.length || 0) / (guess.text.length || 1);
-        extracted = printable > 0.85 && guess.text.length > 0
+        // Last resort: try to read as UTF-8, allowing non-Latin Unicode scripts
+        // while rejecting files containing NUL bytes or excessive replacement chars.
+        const hasNul = buf.includes(0);
+        const guess = hasNul ? { text: '', meta: { kind: 'Binary file' } } : extractText(buf, 'File');
+        const badChars = (guess.text.match(/\uFFFD/g)?.length ?? 0) / (guess.text.length || 1);
+        extracted = !hasNul && guess.text.length > 0 && badChars < 0.05
           ? guess
           : { text: '', meta: { kind: mime || ext || 'Binary file', binary: true } };
       }

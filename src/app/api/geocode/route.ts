@@ -23,7 +23,7 @@ interface Place {
   bbox: { south: number; north: number; west: number; east: number } | null;
 }
 
-const UA = 'MindspaceCanvas/1.0 (canvas map block)';
+const UA = 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)';
 
 function toPlace(hit: {
   lat: string; lon: string; display_name: string; name?: string;

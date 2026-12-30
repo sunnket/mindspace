@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readBodyWithLimit, safeFetch } from '@/lib/safeFetch';
 
 export const runtime = 'nodejs';
 export const maxDuration = 40;
@@ -28,16 +29,17 @@ const MAX_INLINE_CHARS = 320_000;
  * restriction — it fetches the bytes and hands them over base64-encoded.
  */
 async function inlineRemoteImage(url: string): Promise<string> {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(12_000),
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MindspaceVision/1.0)' },
+  const res = await safeFetch(url, {
+    timeoutMs: 10_000,
+    headers: { 'User-Agent': 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)', Accept: 'image/*,*/*;q=0.8' },
   });
   if (!res.ok) throw new Error(`image fetch failed (${res.status})`);
 
   const contentType = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
   if (!contentType.startsWith('image/')) throw new Error(`not an image (${contentType})`);
 
-  const buf = Buffer.from(await res.arrayBuffer());
+  const maxRawBytes = Math.floor((MAX_INLINE_CHARS * 3) / 4);
+  const buf = await readBodyWithLimit(res, maxRawBytes);
   const dataUrl = `data:${contentType};base64,${buf.toString('base64')}`;
   if (dataUrl.length > MAX_INLINE_CHARS) throw new Error('remote image too large to inline');
   return dataUrl;
@@ -50,7 +52,7 @@ const VISION_MODELS = [
   'microsoft/phi-3.5-vision-instruct',
 ];
 
-const PER_MODEL_TIMEOUT_MS = 22000;
+const PER_MODEL_TIMEOUT_MS = 12_000;
 
 const DEFAULT_PROMPT =
   'Describe this image in 1-2 vivid, concrete sentences. Name the main subject, the setting, dominant colors, the mood, and transcribe any clearly visible text. Be specific — no hedging, no "this image shows".';
@@ -132,12 +134,14 @@ export async function POST(req: NextRequest) {
           continue;
         }
         const json = await res.json();
+        const rawContent = json?.choices?.[0]?.message?.content;
         const description =
-          json?.choices?.[0]?.message?.content ??
-          (Array.isArray(json?.choices?.[0]?.message?.content)
-            ? json.choices[0].message.content.map((c: { text?: string }) => c.text || '').join(' ')
-            : '');
-        const text = typeof description === 'string' ? description.trim() : '';
+          typeof rawContent === 'string'
+            ? rawContent
+            : Array.isArray(rawContent)
+              ? rawContent.map((c: { text?: string }) => c.text || '').join(' ')
+              : '';
+        const text = description.trim();
         if (text) {
           return NextResponse.json({ description: text, model });
         }

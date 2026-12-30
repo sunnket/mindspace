@@ -18,6 +18,9 @@ import {
   PIN_SIZE,
 } from '@/lib/brainstorm';
 
+const MAX_UNDO_HISTORY = 100;
+let activeCameraRaf: number | null = null;
+
 export type InteractionMode = 'select' | 'draw' | 'text' | 'pan' | 'connector' | 'shape' | 'arrow' | 'frame' | 'relax' | 'brainstorm' | 'textpath';
 
 /**
@@ -474,7 +477,7 @@ interface CanvasStore {
   // Connections
   connections: ConnectionData[];
   setConnections: (conns: ConnectionData[]) => void;
-  addConnection: (fromId: string, toId: string, style?: Record<string, any>) => ConnectionData;
+  addConnection: (fromId: string, toId: string, style?: Record<string, unknown>) => ConnectionData;
   removeConnection: (id: string) => void;
   /** Restyle one connector in place (shape, ends, ink, label…). */
   updateConnection: (id: string, stylePatch: Record<string, unknown>) => void;
@@ -511,31 +514,37 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   camera: { x: 0, y: 0, zoom: 1 },
   setCamera: (camera) => set({ camera }),
   animateCamera: (target, duration = 1200) => {
+    if (activeCameraRaf !== null) {
+      cancelAnimationFrame(activeCameraRaf);
+      activeCameraRaf = null;
+    }
     const start = { ...get().camera };
     const startTime = performance.now();
-    
-    const easeInOutCubic = (t: number) => 
+
+    const easeInOutCubic = (t: number) =>
       t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      
+
     const step = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = easeInOutCubic(progress);
-      
+
       const nextCamera = {
         x: start.x + (target.x - start.x) * eased,
         y: start.y + (target.y - start.y) * eased,
-        zoom: start.zoom + (target.zoom - start.zoom) * eased
+        zoom: start.zoom + (target.zoom - start.zoom) * eased,
       };
-      
+
       set({ camera: nextCamera });
-      
+
       if (progress < 1) {
-        requestAnimationFrame(step);
+        activeCameraRaf = requestAnimationFrame(step);
+      } else {
+        activeCameraRaf = null;
       }
     };
-    
-    requestAnimationFrame(step);
+
+    activeCameraRaf = requestAnimationFrame(step);
   },
   
   // Checkpoint
@@ -1313,10 +1322,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set((state) => ({
       strokes: state.strokes.filter((s) => s.id !== id),
       isDirty: true,
-      undoStack: stroke ? [...state.undoStack, { type: 'stroke-delete', strokeId: id, strokeData: stroke }] : state.undoStack,
+      undoStack: stroke ? [...state.undoStack, { type: 'stroke-delete' as const, strokeId: id, strokeData: stroke }].slice(-MAX_UNDO_HISTORY) : state.undoStack,
       redoStack: [],
     }));
     emitCollab({ kind: 'stroke-remove', id });
+    import('@/lib/db').then(({ deleteStroke }) => {
+      deleteStroke(id).catch((err) => console.error('Failed to delete stroke:', err));
+    });
   },
 
   // Collaboration — apply an incoming edit locally. Re-parents to the viewer's
@@ -1608,7 +1620,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   undoStack: [],
   redoStack: [],
   pushUndo: (action) => set((state) => ({
-    undoStack: [...state.undoStack, action],
+    undoStack: [...state.undoStack, action].slice(-MAX_UNDO_HISTORY),
     redoStack: [],
   })),
   undo: () => {
@@ -1620,12 +1632,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     switch (action.type) {
       case 'add':
         if (action.objectId) {
+          const removedId = action.objectId;
           set({
-            objects: state.objects.filter(o => o.id !== action.objectId),
+            objects: state.objects.filter(o => o.id !== removedId),
             undoStack: newUndoStack,
             redoStack: [...state.redoStack, action],
             isDirty: true,
           });
+          import('@/lib/db').then(({ deleteObject }) => deleteObject(removedId).catch(() => {}));
         }
         break;
       case 'delete':
@@ -1662,12 +1676,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         break;
       case 'stroke-add':
         if (action.strokeId) {
+          const removedStrokeId = action.strokeId;
           set({
-            strokes: state.strokes.filter(s => s.id !== action.strokeId),
+            strokes: state.strokes.filter(s => s.id !== removedStrokeId),
             undoStack: newUndoStack,
             redoStack: [...state.redoStack, action],
             isDirty: true,
           });
+          import('@/lib/db').then(({ deleteStroke }) => deleteStroke(removedStrokeId).catch(() => {}));
         }
         break;
       case 'stroke-delete':
@@ -1721,12 +1737,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         break;
       case 'delete':
         if (action.objectId) {
+          const removedId = action.objectId;
           set({
-            objects: state.objects.filter(o => o.id !== action.objectId),
+            objects: state.objects.filter(o => o.id !== removedId),
             undoStack: [...state.undoStack, action],
             redoStack: newRedoStack,
             isDirty: true,
           });
+          import('@/lib/db').then(({ deleteObject }) => deleteObject(removedId).catch(() => {}));
         }
         break;
       case 'move':
@@ -1762,12 +1780,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         break;
       case 'stroke-delete':
         if (action.strokeId) {
+          const removedStrokeId = action.strokeId;
           set({
-            strokes: state.strokes.filter(s => s.id !== action.strokeId),
+            strokes: state.strokes.filter(s => s.id !== removedStrokeId),
             undoStack: [...state.undoStack, action],
             redoStack: newRedoStack,
             isDirty: true,
           });
+          import('@/lib/db').then(({ deleteStroke }) => deleteStroke(removedStrokeId).catch(() => {}));
         }
         break;
       case 'bulk-delete': {
@@ -1817,7 +1837,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   setRelaxEffect: (relaxEffect) => set({ relaxEffect }),
 
   // Shape settings
-  selectedShapeType: 'square' as any,
+  selectedShapeType: 'square',
   setSelectedShapeType: (selectedShapeType) => set({ selectedShapeType }),
 
   // Brainstorm kit (pins / clips / threads)

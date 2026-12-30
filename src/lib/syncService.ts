@@ -71,6 +71,28 @@ async function upsertCanvasObjectsResilient(rows: Record<string, unknown>[]): Pr
   }
 }
 
+async function upsertStrokesResilient(rows: Record<string, unknown>[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
+    const chunk = rows.slice(i, i + UPSERT_CHUNK);
+    const { error } = await supabase.from('drawing_strokes').upsert(chunk);
+    if (!error) continue;
+
+    if (error.message.includes('brush')) {
+      const fallbackChunk = chunk.map(({ brush: _omitted, ...rest }) => {
+        void _omitted;
+        return rest;
+      });
+      await upsertResilient('drawing_strokes', fallbackChunk);
+      continue;
+    }
+
+    for (const row of chunk) {
+      const { error: rowErr } = await supabase.from('drawing_strokes').upsert(row);
+      if (rowErr) console.error(`[sync] drawing_strokes row ${String(row.id)} skipped: ${rowErr.message}`);
+    }
+  }
+}
+
 function mapObject(o: CanvasObjectData, canvasId: string, userId: string) {
   return {
     id: o.id,
@@ -172,17 +194,23 @@ async function upsertCanvasRow(state: Partial<CanvasState>, canvasId: string, us
     archived: state.archived || false,
     deleted: state.deleted || false,
   };
-  const extended = {
+  const withoutSky = {
     ...base,
     scenes: state.scenes || [],
     threads: state.threads || [],
     background: state.background || null,
     skillset: state.skillset || null,
+  };
+  const withSky = {
+    ...withoutSky,
     sky: state.sky || {},
   };
-  let { error } = await supabase.from('canvases').upsert(extended);
+  let { error } = await supabase.from('canvases').upsert(withSky);
   if (error) {
-    // Extra columns may not exist in this project's schema yet — save the rest.
+    // Retry without `sky` first so scenes/threads/background/skillset are NOT lost.
+    ({ error } = await supabase.from('canvases').upsert(withoutSky));
+  }
+  if (error) {
     ({ error } = await supabase.from('canvases').upsert(base));
     if (error) throw error;
   }
@@ -200,7 +228,7 @@ interface Payload {
 let inFlight = false;
 let lastAt = 0;
 let failures = 0;
-let pending: Payload | null = null;
+const pendingByCanvas = new Map<string, Payload>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 async function doUpsert(p: Payload): Promise<void> {
@@ -212,7 +240,7 @@ async function doUpsert(p: Payload): Promise<void> {
   if (objs.length) await upsertCanvasObjectsResilient(objs);
 
   const strokes = p.strokes.filter((s) => belongs(s.parentId)).map((s) => mapStroke(s, p.canvasId, p.userId));
-  if (strokes.length) await upsertResilient('drawing_strokes', strokes);
+  if (strokes.length) await upsertStrokesResilient(strokes);
 
   const conns = p.connections.filter((c) => belongs(c.parentId)).map((c) => mapConnection(c, p.canvasId, p.userId));
   if (conns.length) await upsertResilient('connections', conns);
@@ -229,48 +257,39 @@ function schedule() {
 }
 
 async function flushNow(): Promise<void> {
-  if (inFlight || !pending) return;
+  if (inFlight || pendingByCanvas.size === 0) return;
   inFlight = true;
   lastAt = Date.now();
-  const p = pending;
-  pending = null; // consume; edits arriving mid-upload re-arm `pending`
+  const nextEntry = pendingByCanvas.entries().next().value as [string, Payload] | undefined;
+  if (!nextEntry) {
+    inFlight = false;
+    return;
+  }
+  const [canvasKey, p] = nextEntry;
+  pendingByCanvas.delete(canvasKey);
   try {
     await doUpsert(p);
-    // The condition has cleared. Take the notice down if one is up — otherwise
-    // a warning about a sync that has since succeeded would sit there lying.
     if (failures >= SYNC_FAILURES_BEFORE_NOTICE) toast.resolve(SYNC_FAIL_KEY);
     failures = 0;
   } catch (err) {
     failures++;
     console.error('[sync] cloud flush failed (will retry):', err);
-    /* Speak up only once the retries have stopped looking like a blip.
-       A single failed flush is normal — a tab waking from sleep, a token being
-       refreshed, one dropped packet — and the backoff swallows it on the next
-       attempt, so warning about it would train the user to ignore this notice.
-       Two consecutive failures means the cloud copy is genuinely falling
-       behind, which is the one thing a local-first app must never hide. */
     if (failures >= SYNC_FAILURES_BEFORE_NOTICE) {
       toast.show({
         kind: 'error',
-        key: SYNC_FAIL_KEY, // keyed: the retry loop re-posts, it must not stack
-        duration: 0,        // a condition, not an event — sticky until resolved
+        key: SYNC_FAIL_KEY,
+        duration: 0,
         message: "Can't reach the cloud",
         detail: 'Your work is safe on this device. Retrying automatically.',
       });
     }
-    if (!pending) pending = p; // nothing newer queued — retry this exact state
+    if (!pendingByCanvas.has(canvasKey)) pendingByCanvas.set(canvasKey, p);
   } finally {
     inFlight = false;
-    if (pending) schedule();
+    if (pendingByCanvas.size > 0) schedule();
   }
 }
 
-/**
- * Request a cloud sync of the given canvas. Coalesces rapid calls into one
- * "latest state" flush, spaced by the throttle, and guarantees the final state
- * lands (retry with backoff on failure). Returns immediately — the caller's
- * local save is what marks work "saved"; the cloud converges in the background.
- */
 export async function syncCanvasToCloud(
   canvasId: string,
   userId: string,
@@ -280,11 +299,11 @@ export async function syncCanvasToCloud(
   connections: ConnectionData[],
   opts?: { force?: boolean }
 ) {
-  if (canvasId.startsWith(COLLAB_SESSION_ID_PREFIX)) return; // never sync a guest's ephemeral session view to their own cloud
+  if (canvasId.startsWith(COLLAB_SESSION_ID_PREFIX)) return;
   const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return; // guests stay 100% local
+  if (!sessionData.session) return;
 
-  pending = { canvasId, userId, state, objects, strokes, connections };
+  pendingByCanvas.set(canvasId, { canvasId, userId, state, objects, strokes, connections });
 
   if (opts?.force) {
     if (timer) {
@@ -321,7 +340,12 @@ export async function deleteCloudConnection(id: string) {
 export async function deleteCloudCanvas(id: string) {
   const session = await supabase.auth.getSession();
   if (!session.data.session) return;
-  await supabase.from('canvases').delete().eq('id', id);
+  await Promise.all([
+    supabase.from('canvas_objects').delete().eq('canvas_id', id),
+    supabase.from('drawing_strokes').delete().eq('canvas_id', id),
+    supabase.from('connections').delete().eq('canvas_id', id),
+    supabase.from('canvases').delete().eq('id', id),
+  ]);
 }
 
 function cloudToObject(o: Record<string, unknown>, local?: CanvasObjectData): CanvasObjectData {
@@ -467,7 +491,7 @@ export async function pushAllLocalToCloud(userId: string) {
       await upsertCanvasObjectsResilient(allObjects.map((o) => mapObject(o, o.parentId || 'root', userId)));
     }
     if (allStrokes.length > 0) {
-      await upsertResilient('drawing_strokes', allStrokes.map((s) => mapStroke(s, s.parentId || 'root', userId)));
+      await upsertStrokesResilient(allStrokes.map((s) => mapStroke(s, s.parentId || 'root', userId)));
     }
     if (allConnections.length > 0) {
       await upsertResilient('connections', allConnections.map((c) => mapConnection(c, c.parentId || 'root', userId)));

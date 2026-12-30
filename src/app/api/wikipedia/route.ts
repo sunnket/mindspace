@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  *   GET /api/wikipedia?q=<topic>  →  { title, extract, thumbnail, url, description }
  */
 
-const UA = 'MindspaceCanvas/1.0 (wikipedia lookup)';
+const UA = 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)';
 const TIMEOUT_MS = 8000;
 
 export async function GET(req: NextRequest) {
@@ -55,8 +55,10 @@ export async function GET(req: NextRequest) {
     const data = await res.json();
 
     return NextResponse.json({
+      success: true,
       title: data.title || '',
       extract: data.extract || '',
+      summary: data.extract || '',
       description: data.description || '',
       thumbnail: data.thumbnail?.source || '',
       url: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`,

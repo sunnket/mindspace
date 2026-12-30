@@ -136,9 +136,10 @@ export default function DrawingLayer() {
       if (segments.length === 0) {
         return []; // Entirely erased
       }
-      
+
       return segments.map((seg, i) => ({
         id: i === 0 ? stroke.id : `${stroke.id}-${i}-${Date.now()}`,
+        parentId: stroke.parentId,
         points: seg,
         color: stroke.color,
         size: stroke.size,
@@ -154,9 +155,17 @@ export default function DrawingLayer() {
         blendMode: stroke.blendMode,
       }));
     });
-    
+
     if (anyErased) {
+      const nextIds = new Set(nextStrokes.map((s) => s.id));
+      const removedIds = strokes.filter((s) => !nextIds.has(s.id)).map((s) => s.id);
       setStrokes(nextStrokes);
+      useCanvasStore.getState().setDirty(true);
+      if (removedIds.length > 0) {
+        import('@/lib/db').then(({ deleteStroke }) => {
+          removedIds.forEach((id) => deleteStroke(id).catch(() => {}));
+        });
+      }
     }
   }, [strokes, drawSize, setStrokes]);
 

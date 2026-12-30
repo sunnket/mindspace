@@ -47,6 +47,12 @@ export default function MirrorBlock({ obj }: { obj: CanvasObjectData }) {
     if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   const startCamera = useCallback(async () => {
     if (streamRef.current || starting) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -60,15 +66,20 @@ export default function MirrorBlock({ obj }: { obj: CanvasObjectData }) {
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
         audio: false,
       });
+      // If unmounted while waiting on permission, release the webcam immediately.
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
-      // The <video> only mounts once cameraOn flips true, so the stream is
-      // attached by the effect below rather than here (videoRef is still null).
       setCameraOn(true);
     } catch {
-      setError('Camera permission denied.');
-      setCameraOn(false);
+      if (mountedRef.current) {
+        setError('Camera permission denied.');
+        setCameraOn(false);
+      }
     } finally {
-      setStarting(false);
+      if (mountedRef.current) setStarting(false);
     }
   }, [starting]);
 

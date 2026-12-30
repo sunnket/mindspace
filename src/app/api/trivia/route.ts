@@ -5,7 +5,8 @@ export const maxDuration = 10;
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const amount = Math.min(Number(req.nextUrl.searchParams.get('amount') || 5), 10);
+  const rawAmount = Number(req.nextUrl.searchParams.get('amount') || 5);
+  const amount = Math.min(10, Math.max(1, Number.isFinite(rawAmount) ? Math.floor(rawAmount) : 5));
   const category = req.nextUrl.searchParams.get('category') || '';
   const difficulty = req.nextUrl.searchParams.get('difficulty') || '';
 
@@ -13,11 +14,13 @@ export async function GET(req: NextRequest) {
     const params = new URLSearchParams({
       amount: String(amount),
       type: 'multiple',
+      encode: 'url3986',
     });
     if (category) params.set('category', category);
     if (difficulty) params.set('difficulty', difficulty);
 
     const res = await fetch(`https://opentdb.com/api.php?${params}`, {
+      headers: { 'User-Agent': 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)', Accept: 'application/json' },
       signal: AbortSignal.timeout(5000),
     });
 
@@ -30,7 +33,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, results: [] });
     }
 
-    const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const decode = (s: string) => {
+      try { return decodeURIComponent(s); } catch { return s; }
+    };
 
     const results = data.results.map((q: Record<string, unknown>) => ({
       question: decode(q.question as string),

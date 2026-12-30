@@ -359,15 +359,21 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       let changed = false;
       const peers = { ...state.peers };
       const cursors = { ...state.cursors };
+      const lasers = { ...state.lasers };
+      let presenter = state.presenter;
       for (const id of Object.keys(peers)) {
         if (now - peers[id].lastSeen > PEER_TIMEOUT_MS) {
           delete peers[id];
           delete cursors[id];
+          delete lasers[id];
+          if (presenter?.id === id) presenter = null;
           changed = true;
           import('@/lib/collab/audio').then(({ onPeerGone }) => onPeerGone(id)).catch(() => {});
         }
       }
-      return changed ? { peers, cursors } : {};
+      return changed
+        ? { peers, cursors, lasers, presenter, following: presenter ? state.following : false }
+        : {};
     }),
 
   _reset: () =>

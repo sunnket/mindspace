@@ -61,31 +61,38 @@ export default function VoiceNoteBlock({ obj }: { obj: CanvasObjectData }) {
 
   // Generate waveform from audio data
   const generateWaveform = async (dataUrl: string) => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const audioContext = new AudioCtx();
     try {
       const response = await fetch(dataUrl);
       const arrayBuffer = await response.arrayBuffer();
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
       const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
 
       const rawData = audioBuffer.getChannelData(0);
       const samples = 56;
-      const blockSize = Math.floor(rawData.length / samples);
-      const filteredData = [];
+      const blockSize = Math.max(1, Math.floor(rawData.length / samples));
+      const filteredData: number[] = [];
       for (let i = 0; i < samples; i++) {
         const blockStart = blockSize * i;
         let sum = 0;
-        for (let j = 0; j < blockSize; j++) {
-          sum = sum + Math.abs(rawData[blockStart + j]);
+        for (let j = 0; j < blockSize && blockStart + j < rawData.length; j++) {
+          sum += Math.abs(rawData[blockStart + j]);
         }
         filteredData.push(sum / blockSize);
       }
 
-      const multiplier = Math.pow(Math.max(...filteredData), -1);
-      setWaveform(filteredData.map((n) => n * multiplier));
+      const maxPeak = Math.max(...filteredData, 0);
+      const normalized = maxPeak > 0
+        ? filteredData.map((n) => n / maxPeak)
+        : filteredData.map(() => 0.15);
+      setWaveform(normalized);
       setDuration(audioBuffer.duration);
     } catch (e) {
       console.error('Waveform generation failed:', e);
       setWaveform(Array.from({ length: 56 }, () => Math.random() * 0.5 + 0.1));
+    } finally {
+      audioContext.close().catch(() => {});
     }
   };
 
@@ -239,6 +246,18 @@ export default function VoiceNoteBlock({ obj }: { obj: CanvasObjectData }) {
     return () => {
       stopRecognition();
       if (timer.current) clearInterval(timer.current);
+      if (mediaRecorder.current) {
+        try {
+          if (mediaRecorder.current.state !== 'inactive') {
+            mediaRecorder.current.onstop = null;
+            mediaRecorder.current.stop();
+          }
+          mediaRecorder.current.stream.getTracks().forEach((track) => track.stop());
+        } catch {
+          /* ignore */
+        }
+        mediaRecorder.current = null;
+      }
     };
   }, []);
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ChatMsg, HedgeSlot, nimApiKeys, openHedgedStream } from '@/lib/nim/hedge';
+import { MODELS } from '@/lib/nim/models';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -16,10 +17,10 @@ export const maxDuration = 120;
  * cold key at 1.2s — because this sits behind a button the user is watching.
  */
 const PLAN: HedgeSlot[] = [
-  { model: 'nvidia/llama-3.3-nemotron-super-49b-v1', delayMs: 0 },
-  { model: 'nvidia/llama-3.3-nemotron-super-49b-v1', delayMs: 1200 },
-  { model: 'meta/llama-3.1-8b-instruct', delayMs: 3000 },
-  { model: 'mistralai/mistral-large-3-675b-instruct-2512', delayMs: 8000 },
+  { model: MODELS.prose, delayMs: 0 },
+  { model: MODELS.prose, delayMs: 1200 },
+  { model: MODELS.builder, delayMs: 3000 },
+  { model: MODELS.fast, delayMs: 7000 },
 ];
 
 const SYSTEM = `You fill in structured data for a visual canvas app. You return JSON and nothing else.
@@ -157,6 +158,9 @@ export async function POST(req: NextRequest) {
 
   const mode = body.mode === 'extend' ? 'extend' : 'complete';
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 60) : [];
+  if (mode === 'complete' && rows.length === 0) {
+    return NextResponse.json({ rows: [] });
+  }
   const count = Math.min(Math.max(body.count ?? 5, 1), 25);
 
   const colSpec = columns

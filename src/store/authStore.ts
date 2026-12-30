@@ -51,7 +51,7 @@ function toAuthError(err: unknown): AuthErrorLike {
   return { message: typeof err === 'string' ? err : 'Unexpected auth error.' };
 }
 
-async function syncUserWorkspace(userId: string): Promise<void> {
+async function syncUserWorkspace(userId: string, reloadAfterSync: boolean): Promise<void> {
   const storageKey = `auth_synced_${userId}`;
   if (syncingUserId === userId || sessionStorage.getItem(storageKey)) return;
 
@@ -62,9 +62,11 @@ async function syncUserWorkspace(userId: string): Promise<void> {
       await migrateGuestData(userId);
     }
     sessionStorage.setItem(storageKey, 'true');
-    setTimeout(() => {
-      window.location.reload();
-    }, RELOAD_AFTER_SIGNIN_DELAY_MS);
+    if (reloadAfterSync) {
+      setTimeout(() => {
+        window.location.reload();
+      }, RELOAD_AFTER_SIGNIN_DELAY_MS);
+    }
   } catch (err) {
     console.error('Failed to sync workspace after sign-in:', err);
   } finally {
@@ -124,9 +126,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
         if (newSession && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
           if (get().authPrompt?.mode === 'update-password') return;
-          void syncUserWorkspace(newSession.user.id);
+          void syncUserWorkspace(newSession.user.id, event === 'SIGNED_IN');
         } else if (event === 'SIGNED_OUT') {
-          sessionStorage.clear();
+          for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('auth_synced_')) sessionStorage.removeItem(key);
+          }
           syncingUserId = null;
         }
       });

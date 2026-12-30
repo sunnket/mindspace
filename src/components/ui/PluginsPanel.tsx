@@ -154,7 +154,7 @@ export default function PluginsPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="text-[10px] text-[var(--text-tertiary)] leading-relaxed" style={{ marginTop: 12 }}>
-          Notion, Linear & Google need a registered OAuth app — ask me to wire one up and I&rsquo;ll add it here.
+          Webhooks work out of the box with Slack, Discord, Zapier, and Make.
         </p>
       </div>
 

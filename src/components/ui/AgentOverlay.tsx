@@ -1128,13 +1128,19 @@ export default function AgentOverlay() {
         })());
       });
 
-      // Memory (always)
+      // Memory (always) — pass Supabase JWT so /api/agent/memory authenticates cleanly
       pre.push((async () => {
         try {
-          const memRes = await fetch('/api/agent/memory?action=get', { signal: sig });
+          const { useAuthStore } = await import('@/store/authStore');
+          const token = useAuthStore.getState().session?.access_token;
+          if (!token) return;
+          const memRes = await fetch('/api/agent/memory?action=get', {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: sig,
+          });
           if (memRes.ok) {
             const memJson = await memRes.json();
-            if (memJson.success && memJson.memories?.length) {
+            if (memJson.memories?.length) {
               memoriesContext = memJson.memories.map((m: { key: string; value: string }) => `- ${m.key}: ${m.value}`).join('\n');
             }
           }
@@ -1176,12 +1182,21 @@ export default function AgentOverlay() {
       if (/\b(meaning|define|definition|synonym|dictionary|antonym|word meaning)\b/i.test(pLower)) {
         pre.push((async () => {
           try {
-            const match = promptText.match(/(?:define|meaning of|definition of|what does .* mean) ([a-zA-Z]+)/i);
-            const w = match ? match[1].trim() : promptText.split(' ').pop() || '';
+            const match = promptText.match(/(?:define|meaning of|definition of|synonyms? (?:of|for)|antonyms? (?:of|for)|what does .* mean) ([a-zA-Z-]+)/i);
+            const w = match ? match[1].trim() : promptText.split(/\s+/).pop() || '';
             const dRes = await fetch(`/api/dictionary?word=${encodeURIComponent(w)}`, { signal: gsig });
             if (dRes.ok) {
               const dJson = await dRes.json();
-              if (dJson.success && dJson.results?.length) dictContext = JSON.stringify(dJson.results, null, 2);
+              if (dJson.results?.length || dJson.meanings?.length) {
+                dictContext = JSON.stringify({
+                  word: dJson.word,
+                  phonetic: dJson.phonetic,
+                  meanings: dJson.meanings,
+                  synonyms: dJson.synonyms,
+                  antonyms: dJson.antonyms,
+                  related: dJson.related,
+                }, null, 2);
+              }
             }
           } catch { /* best effort */ }
         })());
@@ -1195,25 +1210,24 @@ export default function AgentOverlay() {
             const wikiRes = await fetch(`/api/wikipedia?q=${encodeURIComponent(q)}`, { signal: gsig });
             if (wikiRes.ok) {
               const wikiJson = await wikiRes.json();
-              if (wikiJson.success) wikiContext = `TITLE: ${wikiJson.title}\nSUMMARY: ${wikiJson.summary}\nURL: ${wikiJson.url}`;
+              const summary = wikiJson.summary || wikiJson.extract;
+              if (summary) wikiContext = `TITLE: ${wikiJson.title}\nSUMMARY: ${summary}\nURL: ${wikiJson.url}`;
             }
           } catch { /* best effort */ }
         })());
       }
 
-      /* "update" and "today" used to be in here, so "update this note" or "add
-         today's tasks" fired a news lookup and then waited on it. A news fetch
-         now needs an actual news word. */
       if (/\b(news|breaking|headlines|current events|trending|latest on|recent developments|what'?s happening)\b/i.test(pLower)) {
         pre.push((async () => {
           try {
             const match = promptText.match(/(?:news about|latest on|headlines for|update on|trending) ([a-zA-Z0-9\s]+)/i);
-            const q = match ? match[1].trim() : undefined;
-            const nRes = await fetch(`/api/news${q ? `?q=${encodeURIComponent(q)}` : ''}`, { signal: gsig });
+            const q = match ? match[1].trim() : promptText;
+            const nRes = await fetch(`/api/news?q=${encodeURIComponent(q)}`, { signal: gsig });
             if (nRes.ok) {
               const nJson = await nRes.json();
-              if (nJson.success && nJson.results?.length) {
-                newsContext = nJson.results.map((r: { url: string; title: string; snippet: string }) => `URL: ${r.url}\nTITLE: ${r.title}\nSNIPPET: ${r.snippet}`).join('\n\n');
+              const list = nJson.results || nJson.articles || [];
+              if (list.length) {
+                newsContext = list.map((r: { url: string; title: string; snippet?: string; description?: string }) => `URL: ${r.url}\nTITLE: ${r.title}\nSNIPPET: ${r.snippet || r.description || ''}`).join('\n\n');
               }
             }
           } catch { /* best effort */ }
@@ -1585,20 +1599,25 @@ export default function AgentOverlay() {
            with the same tolerant, per-object scan the actions get. */
         const payload = { memories: extractMemories(stripCodeFence(fullResponse)) };
 
-        if (payload.memories && Array.isArray(payload.memories)) {
-          for (const mem of payload.memories) {
-            if (mem.forget) {
-              await fetch('/api/agent/memory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'delete', key: mem.forget }),
-              });
-            } else if (mem.key && mem.value) {
-              await fetch('/api/agent/memory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'set', key: mem.key, value: mem.value, category: mem.category || 'fact' }),
-              });
+        if (payload.memories && Array.isArray(payload.memories) && payload.memories.length > 0) {
+          const { useAuthStore } = await import('@/store/authStore');
+          const token = useAuthStore.getState().session?.access_token;
+          if (token) {
+            const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+            for (const mem of payload.memories) {
+              if (mem.forget) {
+                await fetch('/api/agent/memory', {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ action: 'delete', key: mem.forget }),
+                });
+              } else if (mem.key && mem.value) {
+                await fetch('/api/agent/memory', {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ action: 'set', key: mem.key, value: mem.value, category: mem.category || 'fact' }),
+                });
+              }
             }
           }
         }
