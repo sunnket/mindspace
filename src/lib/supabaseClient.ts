@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const PLACEHOLDER_URL = 'https://placeholder-project.supabase.co';
 const PLACEHOLDER_KEY = 'placeholder-key';
+const PROXY_STICKY_KEY = 'canvabrains_sb_proxy';
 
 const rawUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
 const rawAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
@@ -15,38 +16,65 @@ export const isSupabaseConfigured =
 const supabaseUrl = isSupabaseConfigured ? rawUrl : PLACEHOLDER_URL;
 const supabaseAnonKey = isSupabaseConfigured ? rawAnonKey : PLACEHOLDER_KEY;
 
-if (!isSupabaseConfigured) {
-  console.warn(
-    'Supabase environment variables NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY are missing! Using placeholders.'
-  );
-}
-
-/**
- * Every cloud request is hard-capped at 15s. Without this, a paused or
- * unreachable Supabase project makes requests hang forever; with autosave
- * running, hanging requests pile up unboundedly and can lag the whole
- * machine.
- */
 const CLOUD_REQUEST_TIMEOUT_MS = 15_000;
-const TRANSIENT_RETRY_DELAY_MS = 600;
+const DIRECT_PROBE_TIMEOUT_MS = 4_500;
 
-function isTransientNetworkError(error: unknown): boolean {
-  if (!(error instanceof TypeError)) return false;
-  return /failed to fetch|networkerror|load failed|fetch/i.test(error.message);
+let preferProxyInMemory = false;
+
+function shouldPreferProxy(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (!isSupabaseConfigured || preferProxyInMemory) return true;
+  try {
+    return window.sessionStorage.getItem(PROXY_STICKY_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+function rememberProxyPreference(): void {
+  preferProxyInMemory = true;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PROXY_STICKY_KEY, '1');
+  } catch {
+    // Ignore storage failures in private contexts.
+  }
 }
 
-async function fetchOnceWithTimeout(
+function toSameOriginProxyUrl(input: RequestInfo | URL): string | null {
+  if (typeof window === 'undefined') return null;
+  const rawTarget =
+    typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  try {
+    const parsed = new URL(rawTarget);
+    const configuredOrigin = new URL(supabaseUrl).origin;
+    if (parsed.origin !== configuredOrigin || parsed.origin === window.location.origin) {
+      return null;
+    }
+    const cleanPath = parsed.pathname.replace(/^\/+/, '');
+    return `${window.location.origin}/api/supabase/${cleanPath}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function isFallbackEligibleError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error && typeof error === 'object' && 'name' in error) {
+    return (error as { name?: unknown }).name === 'AbortError';
+  }
+  return false;
+}
+
+async function fetchWithDeadline(
   input: RequestInfo | URL,
-  init: RequestInit | undefined
+  init: RequestInit | undefined,
+  timeoutMs: number
 ): Promise<Response> {
+  if (init?.signal) return fetch(input, init);
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CLOUD_REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(input, { ...init, signal: controller.signal });
   } finally {
@@ -54,20 +82,31 @@ async function fetchOnceWithTimeout(
   }
 }
 
+/**
+ * Resilient Supabase transport:
+ * 1. Tries direct HTTPS to Supabase first (with a fast probe deadline).
+ * 2. If direct access is blocked by an ISP, ad blocker, Brave Shields, firewall,
+ *    or missing client-bundle env vars, transparently relays via same-origin
+ *    `/api/supabase/...` and sticks to that path for the session.
+ */
 const fetchWithTimeout: typeof fetch = async (input, init) => {
-  // Respect a caller-provided signal if one exists; otherwise enforce ours.
-  if (init?.signal) return fetch(input, init);
+  const proxyUrl = toSameOriginProxyUrl(input);
+
+  if (proxyUrl && shouldPreferProxy()) {
+    return fetchWithDeadline(proxyUrl, init, CLOUD_REQUEST_TIMEOUT_MS);
+  }
 
   try {
-    return await fetchOnceWithTimeout(input, init);
+    const timeout = proxyUrl ? DIRECT_PROBE_TIMEOUT_MS : CLOUD_REQUEST_TIMEOUT_MS;
+    return await fetchWithDeadline(input, init, timeout);
   } catch (error) {
+    const callerAborted = Boolean(init?.signal?.aborted);
     const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-    if (!isOnline || !isTransientNetworkError(error)) {
+    if (!proxyUrl || callerAborted || !isOnline || !isFallbackEligibleError(error)) {
       throw error;
     }
-    // Single retry smooths over momentary Wi-Fi/DNS blips before surfacing an error.
-    await wait(TRANSIENT_RETRY_DELAY_MS);
-    return fetchOnceWithTimeout(input, init);
+    rememberProxyPreference();
+    return fetchWithDeadline(proxyUrl, init, CLOUD_REQUEST_TIMEOUT_MS);
   }
 };
 
