@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabaseClient';
+import HomeThemeGrid from './HomeThemePicker/HomeThemeGrid';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -237,6 +238,11 @@ export default function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 <p className="text-[10px] text-[var(--text-tertiary)] px-1 leading-snug">
                   This is the name and photo people see in chat &amp; live sessions.
                 </p>
+              </div>
+
+              {/* Home Theme selector in Profile Modal */}
+              <div className="clay-inset rounded-2xl" style={{ padding: '12px 14px' }}>
+                <HomeThemeGrid />
               </div>
 
               {/* Meta row */}

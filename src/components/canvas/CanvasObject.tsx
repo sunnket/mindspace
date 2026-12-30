@@ -44,6 +44,8 @@ import { getFrameKind, frameColorOf, frameKindMeta, objectsInFrame, type FrameKi
 import { PIN_COLORS, pinShade, DEFAULT_PIN_COLOR } from '@/lib/brainstorm';
 import LibraryShape, { isLibraryShape } from './LibraryShape';
 import BlockTimestamp from './BlockTimestamp';
+import CardPatternLayer from '@/components/ui/CardPatternLayer';
+import { isCardPatternId, isCardTintId } from '@/lib/cardPatterns';
 
 /* ------------------------------------------------------------------
    Three block types drag in a syntax-highlighter or a diagram engine, and
@@ -3101,7 +3103,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               <div
                 key="display"
                 ref={displayRef}
-                className="text-block-display select-none"
+                className="text-block-display select-none relative z-[1]"
                 style={{
                   fontFamily: isInkBlock ? INK_FONT : (obj.style?.fontFamily as string) || "'Inter', sans-serif",
                   fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '2.2rem',
@@ -3140,9 +3142,11 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         const stickyInk = /^#/.test(stickyBg)
           ? ensureReadableInk(obj.style?.textColor as string | undefined, stickyBg)
           : readableInk(STICKY_DEFAULT_COLOR);
+        const stickyPattern = isCardPatternId(obj.style?.cardPattern) ? obj.style.cardPattern : 'none';
+        const stickyTint = isCardTintId(obj.style?.cardTint) ? obj.style.cardTint : 'theme';
         return (
           <div
-            className="sticky-note"
+            className="sticky-note relative overflow-hidden"
             style={{
               background: (obj.style?.color as string) || 'var(--sticky-yellow)',
               width: '100%',
@@ -3154,6 +3158,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               ['--sticky-tilt' as string]: `${stickyTilt(obj.id)}deg`,
             }}
           >
+            <CardPatternLayer pattern={stickyPattern} tint={stickyTint} variant="note" />
             <span className="sticky-curl" aria-hidden="true" />
             {isEditing ? (
               <div
@@ -3163,7 +3168,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                 suppressContentEditableWarning
                 onBlur={handleBlur}
                 onPaste={handlePaste}
-                className="text-block-editable"
+                className="text-block-editable relative z-[1]"
                 data-placeholder="Note..."
                 style={{
                   fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
@@ -3178,7 +3183,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               <div
                 key="display"
                 ref={displayRef}
-                className="text-block-display select-none"
+                className="text-block-display select-none relative z-[1]"
                 style={{
                   fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
                   fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '14px',
@@ -3441,45 +3446,50 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
             </div>
           );
         }
-        return (
-          <div className="floating-card animate-fade-in" style={{ width: '100%', height: '100%', padding: '16px 18px' }}>
-            {isEditing ? (
-              <div
-                key="edit"
-                ref={contentRef}
-                contentEditable={isEditing}
-                suppressContentEditableWarning
-                onBlur={handleBlur}
-                onPaste={handlePaste}
-                className="text-block-editable"
-                data-placeholder="Write something..."
-                style={{
-                  fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
-                  fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '14px',
-                }}
-              />
-            ) : (
-              <div
-                key="display"
-                className="text-block-display select-none"
-                style={{
-                  fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
-                  fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '14px',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                }}
-              >
-                <AnimatedText content={obj.content || ''} anim={obj.style?.textAnim}>
-                  <RichText
-                    content={obj.content || ''}
-                    persistedCollapsed={obj.style?.toggleCollapsed as Record<string, boolean> | undefined}
-                    onCollapseChange={(next) => updateObject(obj.id, { style: { ...obj.style, toggleCollapsed: next } })}
-                  />
-                </AnimatedText>
-              </div>
-            )}
-          </div>
-        );
+        {
+          const notePattern = isCardPatternId(obj.style?.cardPattern) ? obj.style.cardPattern : 'none';
+          const noteTint = isCardTintId(obj.style?.cardTint) ? obj.style.cardTint : 'theme';
+          return (
+            <div className="floating-card animate-fade-in relative overflow-hidden" style={{ width: '100%', height: '100%', padding: '16px 18px' }}>
+              <CardPatternLayer pattern={notePattern} tint={noteTint} variant="note" />
+              {isEditing ? (
+                <div
+                  key="edit"
+                  ref={contentRef}
+                  contentEditable={isEditing}
+                  suppressContentEditableWarning
+                  onBlur={handleBlur}
+                  onPaste={handlePaste}
+                  className="text-block-editable relative z-[1]"
+                  data-placeholder="Write something..."
+                  style={{
+                    fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
+                    fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '14px',
+                  }}
+                />
+              ) : (
+                <div
+                  key="display"
+                  className="text-block-display select-none relative z-[1]"
+                  style={{
+                    fontFamily: (obj.style?.fontFamily as string) || "'Inter', sans-serif",
+                    fontSize: obj.style?.fontSize ? `${obj.style.fontSize}px` : '14px',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  <AnimatedText content={obj.content || ''} anim={obj.style?.textAnim}>
+                    <RichText
+                      content={obj.content || ''}
+                      persistedCollapsed={obj.style?.toggleCollapsed as Record<string, boolean> | undefined}
+                      onCollapseChange={(next) => updateObject(obj.id, { style: { ...obj.style, toggleCollapsed: next } })}
+                    />
+                  </AnimatedText>
+                </div>
+              )}
+            </div>
+          );
+        }
       case 'shape':
         {
           const shapeType = (obj.style?.shapeType as string) || 'square';

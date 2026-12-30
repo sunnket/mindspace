@@ -34,34 +34,34 @@
   --bg-tertiary: #EDE5D8;
   --bg-card: rgba(255, 252, 248, 0.85);
   --bg-glass: rgba(255, 252, 248, 0.65);
-  
+
   --text-primary: #2D2A26;
   --text-secondary: #6B6560;
   --text-tertiary: #9E9790;
   --text-muted: #C4BDB5;
-  
+
   --accent: #C97B4B;
   --accent-rgb: 201, 123, 75;
   --accent-light: #E8A97B;
   --accent-subtle: rgba(var(--accent-rgb), 0.12);
-  
+
   --border: rgba(45, 42, 38, 0.08);
   --border-strong: rgba(45, 42, 38, 0.15);
 
   /* Connector ink. Was hard-coded black in the SVG layer, which vanished
      on the dark canvas — a link has to be equally readable in both themes. */
   --connector-ink: rgba(45, 42, 38, 0.62);
-  
+
   --shadow-sm: 0 1px 3px rgba(45, 42, 38, 0.04), 0 1px 2px rgba(45, 42, 38, 0.06);
   --shadow-md: 0 4px 12px rgba(45, 42, 38, 0.06), 0 2px 4px rgba(45, 42, 38, 0.04);
   --shadow-lg: 0 12px 40px rgba(45, 42, 38, 0.08), 0 4px 12px rgba(45, 42, 38, 0.04);
   --shadow-xl: 0 20px 60px rgba(45, 42, 38, 0.1), 0 8px 20px rgba(45, 42, 38, 0.06);
-  
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
-  
+
   /* Recessed sub-surface inside cards (poll tracks, progress bars, wells) */
   --well: #F5EFE7;
   /* The "sunken" shadow that gives a well its depth, and the neutral rail a
@@ -72,16 +72,11 @@
   --well-inset-deep: inset 0 2px 5px rgba(90, 62, 40, 0.12);
   --track: rgba(90, 62, 40, 0.08);
 
-  /* Actual sticky-note stock. These were pastels — cornsilk, rose water,
-     powder blue — which is why a "yellow" note read as cream card rather
-     than paper. Real pads are dyed, and the colour is most of what makes
-     one recognisable across a room. Still light enough to take dark ink. */
-  --sticky-yellow: #FDF07A;
-  --sticky-pink: #FFB0C4;
-  --sticky-blue: #A8DDF5;
-  --sticky-green: #BFE88F;
-  --sticky-purple: #D6BDF2;
-  --sticky-orange: #FFC48A;
+  --sticky-yellow: #FFF8DC;
+  --sticky-pink: #FFE4E6;
+  --sticky-blue: #E0F2FE;
+  --sticky-green: #DCFCE7;
+  --sticky-purple: #F3E8FF;
 
   /* The wash a gallery preview lays over its blueprint so the readable text on
      top never has to compete with whatever block happens to be behind it. It is
@@ -90,19 +85,6 @@
   --preview-scrim: rgba(245, 239, 231, 0.94);
 }
 
-/* THE RESET, AND WHY IT IS WRAPPED.
-
-   This used to sit unlayered. Tailwind v4 puts every utility in
-   `@layer utilities`, and in the cascade an UNLAYERED rule beats every
-   layered one regardless of specificity — so `* { padding: 0 }` was
-   silently winning against `.p-4`, `.px-3`, `.mt-6` and the other 460-odd
-   spacing utilities written across the app. None of them did anything.
-   That is what made menus feel cramped, text sit flush against the corner
-   of its own card, and controls land hard on the viewport edge.
-
-   Inside `@layer base` the reset still clears the browser's defaults (base
-   comes before utilities) but no longer outranks a class someone wrote on
-   purpose. Anything that genuinely needs zero spacing states it itself. */
 @layer base {
   * {
     margin: 0;
@@ -111,7 +93,8 @@
   }
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   width: 100%;
@@ -194,23 +177,37 @@ html, body {
 
 /* Skeleton shimmer for loading placeholders */
 @keyframes clay-shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  0% {
+    background-position: -400px 0;
+  }
+
+  100% {
+    background-position: 400px 0;
+  }
 }
+
 .clay-skeleton {
   background: linear-gradient(90deg, #F5EFE7 25%, #FBF7F1 50%, #F5EFE7 75%);
   background-size: 800px 100%;
   animation: clay-shimmer 1.6s ease-in-out infinite;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .clay-skeleton { animation: none; }
+  .clay-skeleton {
+    animation: none;
+  }
 }
 
 /* Semantic-zoom cross-fade: soft-in when a gist takes over from real text.
    Used by .semantic-gist further down — see lib/semanticZoom.ts. */
 @keyframes semanticFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 /* ============================================
@@ -228,9 +225,15 @@ html, body {
   stroke-linecap: round;
   transition: stroke-width 0.15s ease;
 }
+
 /* Hand-drawn "sloppiness" — a turbulence wobble on the whole shape layer. */
-.shape-rough-1 { filter: url(#ms-rough-1); }
-.shape-rough-2 { filter: url(#ms-rough-2); }
+.shape-rough-1 {
+  filter: url(#ms-rough-1);
+}
+
+.shape-rough-2 {
+  filter: url(#ms-rough-2);
+}
 
 /* Scenes: distraction-free "tour mode" fades the canvas chrome out of the way */
 /* A tour is a presentation — the app gets out of the way. `.canvas-chrome`
@@ -254,16 +257,20 @@ html, body {
   width: 8px;
   height: 8px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 4px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
 }
+
 .noise-overlay {
   position: fixed;
   inset: 0;
@@ -277,7 +284,7 @@ html, body {
 
 /* Paper texture */
 .paper-texture {
-  background-image: 
+  background-image:
     radial-gradient(ellipse at 20% 50%, rgba(var(--accent-rgb), 0.03) 0%, transparent 50%),
     radial-gradient(ellipse at 80% 20%, rgba(var(--accent-rgb), 0.02) 0%, transparent 50%),
     radial-gradient(ellipse at 50% 80%, rgba(var(--accent-rgb), 0.02) 0%, transparent 50%);
@@ -321,6 +328,7 @@ html, body {
 .canvas-container.mode-brainstorm {
   cursor: crosshair;
 }
+
 .canvas-container.mode-brainstorm.tool-pin {
   cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4' stroke-linejoin='round'><path d='M9 4.5 15.5 11'/><path d='M8.2 10.6a4 4 0 0 0 5.2 5.2l4.2-1.6a1 1 0 0 0 .35-1.63l-6.5-6.5a1 1 0 0 0-1.63.35Z'/><path d='M10.5 13.5 5 19'/></g><g fill='none' stroke='%23fff' stroke-width='1.7' stroke-linejoin='round'><path d='M9 4.5 15.5 11'/><path d='M8.2 10.6a4 4 0 0 0 5.2 5.2l4.2-1.6a1 1 0 0 0 .35-1.63l-6.5-6.5a1 1 0 0 0-1.63.35Z'/><path d='M10.5 13.5 5 19'/></g></svg>") 4 20, crosshair;
 }
@@ -394,571 +402,6 @@ html, body {
   cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round'><path d='M4.6 3.6c-1 4.2-1 9.6 1.2 15.4M10 3c-.8 4.8-.4 10 1.6 16M15.6 3.6c-.6 4.6.2 9.8 2 14.8M20.4 5c-.4 3.8 0 7.6 1 11'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'><path d='M4.6 3.6c-1 4.2-1 9.6 1.2 15.4M10 3c-.8 4.8-.4 10 1.6 16M15.6 3.6c-.6 4.6.2 9.8 2 14.8M20.4 5c-.4 3.8 0 7.6 1 11'/></g></svg>") 15 15, pointer;
 }
 
-.canvas-container.mode-relax.relax-blooming {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round'><path d='M12 21v-8'/><path d='M12 13c-3.4 0-5-1.8-5-4s1.6-4 5-4 5 1.8 5 4-1.6 4-5 4Z'/><path d='M12 17.4c-2-1.4-3.6-1.6-5-1.2'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'><path d='M12 21v-8'/><path d='M12 13c-3.4 0-5-1.8-5-4s1.6-4 5-4 5 1.8 5 4-1.6 4-5 4Z'/><path d='M12 17.4c-2-1.4-3.6-1.6-5-1.2'/></g></svg>") 15 15, pointer;
-}
-
-.canvas-container.mode-relax.relax-petalfall {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round'><path d='M6.5 3.5c3 1 4.4 3 4.2 5.6-2.4.5-4.2-1.2-4.2-5.6Z'/><path d='M16.8 9.6c1.6 2.7 1.2 5-.8 6.6-1.9-1.5-2-3.9.8-6.6Z'/><path d='M8.6 15.4c2.6-.4 4.2.8 4.6 3.2-2.2 1.1-4-.2-4.6-3.2Z'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'><path d='M6.5 3.5c3 1 4.4 3 4.2 5.6-2.4.5-4.2-1.2-4.2-5.6Z'/><path d='M16.8 9.6c1.6 2.7 1.2 5-.8 6.6-1.9-1.5-2-3.9.8-6.6Z'/><path d='M8.6 15.4c2.6-.4 4.2.8 4.6 3.2-2.2 1.1-4-.2-4.6-3.2Z'/></g></svg>") 15 15, pointer;
-}
-
-/* The second shelf. */
-.canvas-container.mode-relax.relax-koi {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M15.4 8.2c2.6 1 3.7 3.4 3 5.9-.8 2.6-3.3 4-6 3.4-2.6-.6-4.2-3-3.7-5.6.5-2.6 3-4.5 6.7-3.7Z'/><path d='M9 12.6 4.6 9.4v6.4L9 13.4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M15.4 8.2c2.6 1 3.7 3.4 3 5.9-.8 2.6-3.3 4-6 3.4-2.6-.6-4.2-3-3.7-5.6.5-2.6 3-4.5 6.7-3.7Z'/><path d='M9 12.6 4.6 9.4v6.4L9 13.4'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-ink {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3.2c1.8 2.4 3 4 3 5.4a3 3 0 0 1-6 0c0-1.4 1.2-3 3-5.4Z'/><path d='M7.2 14.6c1.6-1 3.2-1.2 4.8-1.2s3.2.2 4.8 1.2'/><path d='M4.8 18.2c2.4-1.6 4.8-2 7.2-2s4.8.4 7.2 2'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3.2c1.8 2.4 3 4 3 5.4a3 3 0 0 1-6 0c0-1.4 1.2-3 3-5.4Z'/><path d='M7.2 14.6c1.6-1 3.2-1.2 4.8-1.2s3.2.2 4.8 1.2'/><path d='M4.8 18.2c2.4-1.6 4.8-2 7.2-2s4.8.4 7.2 2'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-soap {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><circle cx='9.4' cy='13.6' r='5.6'/><circle cx='16.6' cy='7.8' r='3.4'/><path d='M6.6 10.8a3.6 3.6 0 0 1 1.8-1.4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='9.4' cy='13.6' r='5.6'/><circle cx='16.6' cy='7.8' r='3.4'/><path d='M6.6 10.8a3.6 3.6 0 0 1 1.8-1.4'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-glassrain {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><rect x='3.4' y='3.4' width='17.2' height='17.2' rx='2'/><path d='M9 7.6c0 1-1.4 1.7-1.4 3a1.4 1.4 0 0 0 2.8 0c0-1.3-1.4-2-1.4-3Z'/><path d='M15.2 6.6c0 1.1-1.5 1.9-1.5 3.3a1.5 1.5 0 0 0 3 0c0-1.4-1.5-2.2-1.5-3.3Z'/><path d='M15.2 11.4v5.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3.4' y='3.4' width='17.2' height='17.2' rx='2'/><path d='M9 7.6c0 1-1.4 1.7-1.4 3a1.4 1.4 0 0 0 2.8 0c0-1.3-1.4-2-1.4-3Z'/><path d='M15.2 6.6c0 1.1-1.5 1.9-1.5 3.3a1.5 1.5 0 0 0 3 0c0-1.4-1.5-2.2-1.5-3.3Z'/><path d='M15.2 11.4v5.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-dandelion {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M11 21v-8'/><circle cx='11' cy='10' r='3.4'/><path d='M17.4 4.6 15.6 6.4M20.4 8.2l-2.4.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M11 21v-8'/><circle cx='11' cy='10' r='3.4'/><path d='M17.4 4.6 15.6 6.4M20.4 8.2l-2.4.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-kaleido {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8.6'/><path d='M12 3.4 16.4 12 12 20.6 7.6 12Z'/><path d='M4 8.6 20 15.4M20 8.6 4 15.4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8.6'/><path d='M12 3.4 16.4 12 12 20.6 7.6 12Z'/><path d='M4 8.6 20 15.4M20 8.6 4 15.4'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-stones {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='12' cy='18.4' rx='7.4' ry='2.6'/><ellipse cx='12' cy='13.2' rx='5.4' ry='2.2'/><ellipse cx='12' cy='8.6' rx='3.4' ry='1.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='12' cy='18.4' rx='7.4' ry='2.6'/><ellipse cx='12' cy='13.2' rx='5.4' ry='2.2'/><ellipse cx='12' cy='8.6' rx='3.4' ry='1.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-embers {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3.6 19.4c2.4-2 5.2-3 8.4-3s6 1 8.4 3'/><circle cx='9' cy='8.4' r='1.2'/><circle cx='15.2' cy='5.4' r='0.9'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3.6 19.4c2.4-2 5.2-3 8.4-3s6 1 8.4 3'/><circle cx='9' cy='8.4' r='1.2'/><circle cx='15.2' cy='5.4' r='0.9'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-jellyfish {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12a7 7 0 0 1 14 0Z'/><path d='M8 12.4c0 2-.9 2.6-.9 4.2s.9 2 .9 3.4'/><path d='M12 12.4c0 2.2-1 2.8-1 4.6s1 2.2 1 3.6'/><path d='M16 12.4c0 2-.9 2.6-.9 4.2s.9 2 .9 3.4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12a7 7 0 0 1 14 0Z'/><path d='M8 12.4c0 2-.9 2.6-.9 4.2s.9 2 .9 3.4'/><path d='M12 12.4c0 2.2-1 2.8-1 4.6s1 2.2 1 3.6'/><path d='M16 12.4c0 2-.9 2.6-.9 4.2s.9 2 .9 3.4'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-candles {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><rect x='4.6' y='10.4' width='4.4' height='10' rx='1'/><path d='M6.8 9.6c1.4-1.2 1.9-2.2 1.9-3.1a1.9 1.9 0 0 0-3.8 0c0 .9.5 1.9 1.9 3.1Z'/><rect x='14.4' y='12.4' width='4' height='8' rx='1'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='4.6' y='10.4' width='4.4' height='10' rx='1'/><path d='M6.8 9.6c1.4-1.2 1.9-2.2 1.9-3.1a1.9 1.9 0 0 0-3.8 0c0 .9.5 1.9 1.9 3.1Z'/><rect x='14.4' y='12.4' width='4' height='8' rx='1'/></g></svg>") 15 15, pointer;
-}
-
-/* The immersions. */
-.canvas-container.mode-relax.relax-stargaze {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 16.6c4.4-2.2 8.2-3 12-3s5.6.4 6.8.8'/><circle cx='7.4' cy='7.6' r='0.9'/><circle cx='13' cy='5.4' r='1.1'/><circle cx='18' cy='9' r='0.9'/><circle cx='10.4' cy='11' r='0.7'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 16.6c4.4-2.2 8.2-3 12-3s5.6.4 6.8.8'/><circle cx='7.4' cy='7.6' r='0.9'/><circle cx='13' cy='5.4' r='1.1'/><circle cx='18' cy='9' r='0.9'/><circle cx='10.4' cy='11' r='0.7'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-moonrise {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 20h18'/><path d='M16.6 4.4a6.6 6.6 0 1 0 3 8.8 5.2 5.2 0 0 1-3-8.8Z'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 20h18'/><path d='M16.6 4.4a6.6 6.6 0 1 0 3 8.8 5.2 5.2 0 0 1-3-8.8Z'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-meteors {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12 9.6 6.4M9 17l4.4-4.4M14.6 19.6 18 16.2'/><circle cx='10.4' cy='5.6' r='1'/><circle cx='14.6' cy='11.4' r='0.9'/><circle cx='19' cy='15.4' r='0.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12 9.6 6.4M9 17l4.4-4.4M14.6 19.6 18 16.2'/><circle cx='10.4' cy='5.6' r='1'/><circle cx='14.6' cy='11.4' r='0.9'/><circle cx='19' cy='15.4' r='0.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-duskwash {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15h18'/><path d='M7.2 15a4.8 4.8 0 0 1 9.6 0'/><path d='M12 4.4v2.2M5.6 7.2l1.6 1.6M18.4 7.2l-1.6 1.6'/><path d='M3 19h18'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15h18'/><path d='M7.2 15a4.8 4.8 0 0 1 9.6 0'/><path d='M12 4.4v2.2M5.6 7.2l1.6 1.6M18.4 7.2l-1.6 1.6'/><path d='M3 19h18'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-clouds {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 15.4h9.4a3.2 3.2 0 0 0 .3-6.4 4.8 4.8 0 0 0-9-1.2A3.6 3.6 0 0 0 6 15.4Z'/><path d='M3 19.4h12'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M6 15.4h9.4a3.2 3.2 0 0 0 .3-6.4 4.8 4.8 0 0 0-9-1.2A3.6 3.6 0 0 0 6 15.4Z'/><path d='M3 19.4h12'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-fogbank {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3.4 8.4h17.2M5.4 12h13.2M3.4 15.6h17.2M6.6 19.2h11'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3.4 8.4h17.2M5.4 12h13.2M3.4 15.6h17.2M6.6 19.2h11'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-tide {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 9.4h18'/><path d='M3 14c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/><path d='M3 18.4c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 9.4h18'/><path d='M3 14c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/><path d='M3 18.4c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-deepwater {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 5.4c2.2-1.6 4.4-1.6 6.6 0s4.4 1.6 6.6 0 3.6-1.2 4.8-.4'/><path d='M8.6 21V9.4M15 21v-8'/><circle cx='11.8' cy='15' r='0.9'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 5.4c2.2-1.6 4.4-1.6 6.6 0s4.4 1.6 6.6 0 3.6-1.2 4.8-.4'/><path d='M8.6 21V9.4M15 21v-8'/><circle cx='11.8' cy='15' r='0.9'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-bioluminescence {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 16c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/><circle cx='7' cy='11' r='1.1'/><circle cx='12.6' cy='8.4' r='0.9'/><circle cx='17.4' cy='11.6' r='1'/><circle cx='10' cy='6.6' r='0.7'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 16c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0'/><circle cx='7' cy='11' r='1.1'/><circle cx='12.6' cy='8.4' r='0.9'/><circle cx='17.4' cy='11.6' r='1'/><circle cx='10' cy='6.6' r='0.7'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-godrays {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M4 3h16'/><path d='M7.4 3 4.6 21M11.4 3l-1.2 18M15.4 3l1.6 18M19 3l3 18'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 3h16'/><path d='M7.4 3 4.6 21M11.4 3l-1.2 18M15.4 3l1.6 18M19 3l3 18'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-shoji {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><rect x='3.6' y='3.6' width='16.8' height='16.8' rx='1'/><path d='M12 3.6v16.8M3.6 12h16.8'/><path d='M17.6 6.6c-1.6 1.4-2.6 3-3 4.6'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3.6' y='3.6' width='16.8' height='16.8' rx='1'/><path d='M12 3.6v16.8M3.6 12h16.8'/><path d='M17.6 6.6c-1.6 1.4-2.6 3-3 4.6'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-wheat {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21h18'/><path d='M6.4 21c-.6-4 0-7.4 1.6-10.6M11.2 21c-.4-4.4.4-8 2.2-11.4M16.4 21c-.2-3.8.8-7 2.6-9.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21h18'/><path d='M6.4 21c-.6-4 0-7.4 1.6-10.6M11.2 21c-.4-4.4.4-8 2.2-11.4M16.4 21c-.2-3.8.8-7 2.6-9.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-blossomstorm {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M5.4 4.6 7 6.6M11 3.4l1 2.4M17.6 5.2l-1.4 2M4.4 12.6l2.2.8M13.6 11.6l2 1.2M8 18.4l1.6 1.6M18 17l-1.4 1.8'/><circle cx='9.4' cy='9.6' r='1.4'/><circle cx='15' cy='16' r='1.2'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M5.4 4.6 7 6.6M11 3.4l1 2.4M17.6 5.2l-1.4 2M4.4 12.6l2.2.8M13.6 11.6l2 1.2M8 18.4l1.6 1.6M18 17l-1.4 1.8'/><circle cx='9.4' cy='9.6' r='1.4'/><circle cx='15' cy='16' r='1.2'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-wisteria {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4.6h18'/><path d='M7 4.6v11M12 4.6v14.4M17 4.6v9.6'/><circle cx='7' cy='9' r='1.5'/><circle cx='12' cy='11.4' r='1.7'/><circle cx='17' cy='8.4' r='1.4'/><circle cx='12' cy='16.4' r='1.2'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 4.6h18'/><path d='M7 4.6v11M12 4.6v14.4M17 4.6v9.6'/><circle cx='7' cy='9' r='1.5'/><circle cx='12' cy='11.4' r='1.7'/><circle cx='17' cy='8.4' r='1.4'/><circle cx='12' cy='16.4' r='1.2'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-sandgarden {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='12' cy='12' rx='9' ry='5.4'/><ellipse cx='12' cy='12' rx='5.6' ry='3.2'/><ellipse cx='12' cy='12' rx='2' ry='1.2'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='12' cy='12' rx='9' ry='5.4'/><ellipse cx='12' cy='12' rx='5.6' ry='3.2'/><ellipse cx='12' cy='12' rx='2' ry='1.2'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-citynight {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><circle cx='8' cy='9' r='3.2'/><circle cx='16.4' cy='7.4' r='2'/><circle cx='14' cy='15.6' r='3.8'/><circle cx='5.6' cy='17.4' r='1.6'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='8' cy='9' r='3.2'/><circle cx='16.4' cy='7.4' r='2'/><circle cx='14' cy='15.6' r='3.8'/><circle cx='5.6' cy='17.4' r='1.6'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-silk {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M2.4 8c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/><path d='M2.4 13c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/><path d='M2.4 18c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M2.4 8c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/><path d='M2.4 13c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/><path d='M2.4 18c4-3.2 7.6 3.2 11.6 0s5.6-2 7.6-.8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-lavalamp {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M8.4 3h7.2l1.4 18H7z'/><ellipse cx='12' cy='15.4' rx='2.8' ry='2'/><ellipse cx='11.2' cy='9.4' rx='1.8' ry='1.4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M8.4 3h7.2l1.4 18H7z'/><ellipse cx='12' cy='15.4' rx='2.8' ry='2'/><ellipse cx='11.2' cy='9.4' rx='1.8' ry='1.4'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-prism {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M11 3 3.4 19h15.2z'/><path d='M13.6 11h8M13.6 13.6h8'/><path d='M13.6 16.2h8'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M11 3 3.4 19h15.2z'/><path d='M13.6 11h8M13.6 13.6h8'/><path d='M13.6 16.2h8'/></g></svg>") 15 15, pointer;
-}
-.canvas-container.mode-relax.relax-steamroom {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21h18'/><path d='M8 17c0-2 1.6-2.6 1.6-4.4S8 9.4 8 7.4M13 17c0-2.4 1.8-3 1.8-5S13 8.4 13 6.4M18 17c0-1.8 1.2-2.4 1.2-4'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M3 21h18'/><path d='M8 17c0-2 1.6-2.6 1.6-4.4S8 9.4 8 7.4M13 17c0-2.4 1.8-3 1.8-5S13 8.4 13 6.4M18 17c0-1.8 1.2-2.4 1.2-4'/></g></svg>") 15 15, pointer;
-}
-
-
-
-/* The 2026-08-22 additions share two glyphs rather than carrying thirty-six of
-   their own. The distinction that matters to the hand is not WHICH effect it is
-   — the picker already told you that — but whether the canvas is something to
-   sit in front of or something to touch: an aperture for the places, and a
-   target for the things that answer back. */
-.canvas-container.mode-relax.relax-mountains,
-.canvas-container.mode-relax.relax-campfire,
-.canvas-container.mode-relax.relax-snowfield,
-.canvas-container.mode-relax.relax-desert,
-.canvas-container.mode-relax.relax-bamboo,
-.canvas-container.mode-relax.relax-rainwindow,
-.canvas-container.mode-relax.relax-lanternriver,
-.canvas-container.mode-relax.relax-waterfall,
-.canvas-container.mode-relax.relax-nebula,
-.canvas-container.mode-relax.relax-autumn,
-.canvas-container.mode-relax.relax-harbour,
-.canvas-container.mode-relax.relax-thunderhead,
-.canvas-container.mode-relax.relax-cavepool,
-.canvas-container.mode-relax.relax-aurorafield,
-.canvas-container.mode-relax.relax-sunbeam,
-.canvas-container.mode-relax.relax-tidepool,
-.canvas-container.mode-relax.relax-mossforest,
-.canvas-container.mode-relax.relax-hotspring {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5'><circle cx='12' cy='12' r='7.4'/><circle cx='12' cy='12' r='1.6'/></g><g fill='none' stroke='%23fff' stroke-width='1.8'><circle cx='12' cy='12' r='7.4'/><circle cx='12' cy='12' r='1.6'/></g></svg>") 15 15, pointer;
-}
-
-.canvas-container.mode-relax.relax-dominoes,
-.canvas-container.mode-relax.relax-newton,
-.canvas-container.mode-relax.relax-pendulum,
-.canvas-container.mode-relax.relax-plasma,
-.canvas-container.mode-relax.relax-pinart,
-.canvas-container.mode-relax.relax-spirograph,
-.canvas-container.mode-relax.relax-skipstone,
-.canvas-container.mode-relax.relax-bubbleblow,
-.canvas-container.mode-relax.relax-mushrooms,
-.canvas-container.mode-relax.relax-frost,
-.canvas-container.mode-relax.relax-balloons,
-.canvas-container.mode-relax.relax-kites,
-.canvas-container.mode-relax.relax-sparkler,
-.canvas-container.mode-relax.relax-flare,
-.canvas-container.mode-relax.relax-zenrake,
-.canvas-container.mode-relax.relax-singingbowl,
-.canvas-container.mode-relax.relax-hourglass,
-.canvas-container.mode-relax.relax-snowglobe {
-  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 24 24'><g fill='none' stroke='%23000' stroke-opacity='0.35' stroke-width='4.5' stroke-linecap='round'><circle cx='12' cy='12' r='3'/><path d='M12 3.4v2.6M12 18v2.6M3.4 12h2.6M18 12h2.6'/></g><g fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'><circle cx='12' cy='12' r='3'/><path d='M12 3.4v2.6M12 18v2.6M3.4 12h2.6M18 12h2.6'/></g></svg>") 15 15, pointer;
-}
-
-/* Stress Reliefer — the immersions.
-   Twenty effects that build a PLACE in onStart rather than spawning one. All of
-   the slow motion lives here rather than in the RAF loop, because a sky that
-   drifts for two minutes is one composited layer either way and this way the
-   main thread never hears about it. Every cycle is long enough that you cannot
-   catch it repeating — that length is the whole difference between an ambience
-   and a screensaver. */
-@keyframes relaxSkyTurn {
-  from { transform: rotate(0deg)   scale(1.5); }
-  to   { transform: rotate(360deg) scale(1.5); }
-}
-@keyframes relaxTwinkleField {
-  from { opacity: 0.72; }
-  to   { opacity: 1; }
-}
-@keyframes relaxImmBreath {
-  from { opacity: 0.62; transform: scale(0.98); }
-  to   { opacity: 1;    transform: scale(1.05); }
-}
-/* Two crawls at different pitches, so layers stacked on each other never lock
-   into step and start reading as one moving sheet. */
-@keyframes relaxCrawlA {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-46px, 0, 0); }
-}
-@keyframes relaxCrawlB {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(70px, 0, 0); }
-}
-/* The evening, in two cross-fades. Animating a gradient's stops is a paint per
-   frame; fading whole layers over each other is three composited opacities and
-   looks identical. `forwards` matters — the sky must STAY dark at the end. */
-@keyframes relaxDusk1 {
-  0%, 8% { opacity: 0; }
-  46%    { opacity: 1; }
-  100%   { opacity: 1; }
-}
-@keyframes relaxDusk2 {
-  0%, 40% { opacity: 0; }
-  100%    { opacity: 1; }
-}
-@keyframes relaxCaustics {
-  from { transform: translate3d(-3%, 0, 0) scale(1.05); }
-  to   { transform: translate3d(4%, 2%, 0)  scale(1.16); }
-}
-@keyframes relaxShaftSway {
-  from { transform: skewX(-2.5deg) translateX(-1.5%); }
-  to   { transform: skewX(3deg)    translateX(2%); }
-}
-/* A branch rocks about where it is attached, not about its middle. */
-@keyframes relaxBranchSway {
-  from { transform: rotate(-1.4deg); }
-  to   { transform: rotate(1.8deg); }
-}
-/* Two whole minutes to cross the sky, which is roughly how it feels. */
-/* Film grain. It JUMPS — grain that slides is dirt on the lens. steps(1) on
-   each keyframe means the tile is somewhere new every frame-and-a-bit and never
-   travels; the layer is oversized so the jump never pulls in an edge. */
-/* The moon climbs, but only a little: two minutes of sitting is not two hours
-   of sky, and a moon that crosses the frame is a moon you watch instead of a
-   moon you sit under. */
-@keyframes relaxMoonLift {
-  from { transform: translate3d(0, 5%, 0); }
-  to   { transform: translate3d(0, -4%, 0); }
-}
-/* The water batch. A tide is not a loop of a wave crossing the frame — it is
-   one sheet running up the sand and draining back, and the wet line it leaves
-   lags behind it by a second or two. That lag is the whole illusion. */
-@keyframes relaxTideRun {
-  0%   { transform: translate3d(0, 34%, 0) scaleY(0.7); opacity: 0.25; }
-  38%  { transform: translate3d(0, -6%, 0) scaleY(1.06); opacity: 0.9; }
-  52%  { transform: translate3d(0, -2%, 0) scaleY(1); opacity: 0.75; }
-  100% { transform: translate3d(0, 34%, 0) scaleY(0.7); opacity: 0.25; }
-}
-@keyframes relaxTideWet {
-  0%   { opacity: 0.15; }
-  46%  { opacity: 0.85; }
-  100% { opacity: 0.15; }
-}
-/* Something big, crossing very slowly and only once in a while. */
-@keyframes relaxDeepPass {
-  0%   { transform: translate3d(-46%, 6%, 0) scale(0.8); opacity: 0; }
-  12%  { opacity: 0.5; }
-  74%  { opacity: 0.42; }
-  100% { transform: translate3d(52%, -4%, 0) scale(1.1); opacity: 0; }
-}
-/* Fog banks: two rates, both far too slow to catch, neither a whole number
-   multiple of the other. */
-@keyframes relaxFogA {
-  from { transform: translate3d(-4%, 0, 0); }
-  to   { transform: translate3d(4%, 0, 0); }
-}
-@keyframes relaxFogB {
-  from { transform: translate3d(5%, 0, 0); }
-  to   { transform: translate3d(-5%, 0, 0); }
-}
-/* Sea fire: the surf runs up, lights, and goes out — and the sand keeps the
-   glow for a moment after the water has gone back. */
-@keyframes relaxSurf {
-  0%   { transform: translate3d(0, 26%, 0); opacity: 0.15; }
-  30%  { transform: translate3d(0, -4%, 0); opacity: 1; }
-  46%  { transform: translate3d(0, 2%, 0); opacity: 0.8; }
-  100% { transform: translate3d(0, 26%, 0); opacity: 0.15; }
-}
-@keyframes relaxSurfWet {
-  0%   { opacity: 0.2; }
-  40%  { opacity: 1; }
-  70%  { opacity: 0.6; }
-  100% { opacity: 0.2; }
-}
-/* Light through a window crosses a room over an afternoon: the spectra move
-   the whole width of the wall, and they take their time about it. */
-@keyframes relaxPrismCrawl {
-  from { transform: translate3d(-9%, -4%, 0) rotate(-2deg) scale(1); }
-  to   { transform: translate3d(11%, 7%, 0) rotate(3deg) scale(1.14); }
-}
-/* Cloth. Two sheets at rates that never agree, and a sheen that travels across
-   the folds rather than sitting on them — satin is defined by the highlight
-   MOVING when the cloth does. */
-@keyframes relaxSilkA {
-  from { transform: translate3d(-4%, 0, 0) scaleX(1) skewX(-2deg); }
-  to   { transform: translate3d(4%, 2%, 0) scaleX(1.12) skewX(3deg); }
-}
-@keyframes relaxSilkB {
-  from { transform: translate3d(3%, 1%, 0) scaleX(1.08) skewX(2deg); }
-  to   { transform: translate3d(-5%, -2%, 0) scaleX(0.96) skewX(-3deg); }
-}
-@keyframes relaxSilkSheen {
-  from { transform: translate3d(-34%, 0, 0); }
-  to   { transform: translate3d(34%, 0, 0); }
-}
-/* Wax is a bag of liquid: it stretches as it climbs and squashes when it stops.
-   The blob's own border-radius does that, so the loop only has to move it. */
-@keyframes relaxWaxWobble {
-  0%   { border-radius: 50% 50% 50% 50% / 54% 54% 46% 46%; transform: scale(1, 1.04); }
-  35%  { border-radius: 46% 54% 52% 48% / 62% 66% 34% 38%; transform: scale(0.9, 1.16); }
-  70%  { border-radius: 54% 46% 48% 52% / 40% 38% 62% 60%; transform: scale(1.14, 0.88); }
-  100% { border-radius: 50% 50% 50% 50% / 54% 54% 46% 46%; transform: scale(1, 1.04); }
-}
-/* The far bands of a field move as a sheet; only the near stalks are worth
-   moving one at a time. Two rates so the sheet never pulses in step. */
-@keyframes relaxWheatFar {
-  from { transform: skewX(-1.1deg); }
-  to   { transform: skewX(1.4deg); }
-}
-@keyframes relaxWheatMid {
-  from { transform: skewX(1.6deg) translateX(-0.4%); }
-  to   { transform: skewX(-2deg) translateX(0.5%); }
-}
-/* Racemes hang from a beam, so they swing about the top, not the middle. */
-@keyframes relaxWisteriaA {
-  from { transform: rotate(-0.9deg); }
-  to   { transform: rotate(1.1deg); }
-}
-@keyframes relaxWisteriaB {
-  from { transform: rotate(1.3deg) translateX(0.4%); }
-  to   { transform: rotate(-1deg) translateX(-0.5%); }
-}
-/* A fire pulses, and everything it lights pulses with it. */
-@keyframes relaxFireLight {
-  0%   { opacity: 0.72; transform: scale(0.97); }
-  28%  { opacity: 1; transform: scale(1.04); }
-  55%  { opacity: 0.82; transform: scale(0.99); }
-  78%  { opacity: 1; transform: scale(1.05); }
-  100% { opacity: 0.86; transform: scale(1); }
-}
-/* A grove creaks: the near culms move more than the far ones, and they all
-   bend about the ground rather than sliding. */
-@keyframes relaxGroveA {
-  from { transform: skewX(-0.7deg); }
-  to   { transform: skewX(0.9deg); }
-}
-@keyframes relaxGroveB {
-  from { transform: skewX(1.2deg); }
-  to   { transform: skewX(-1deg); }
-}
-/* Water going over an edge: the threads run, the sheet does not. */
-@keyframes relaxFallRun {
-  from { background-position: 0 0; }
-  to   { background-position: 0 100%; }
-}
-/* Gas clouds drift over centuries; two minutes of it is almost nothing. */
-@keyframes relaxNebulaA {
-  from { transform: translate3d(-1.5%, 1%, 0) scale(1); }
-  to   { transform: translate3d(2%, -1.5%, 0) scale(1.08); }
-}
-@keyframes relaxNebulaB {
-  from { transform: translate3d(2%, -1%, 0) scale(1.06); }
-  to   { transform: translate3d(-2%, 1.5%, 0) scale(0.98); }
-}
-/* Sheet lightning, forty miles off: two or three flickers close together and
-   then nothing at all for a long time. steps(1) so it snaps rather than fades —
-   lightning that ramps is a light bulb on a dimmer. */
-@keyframes relaxLightning {
-  0%, 3%   { opacity: 0; }
-  3.4%     { opacity: 0.85; }
-  4%       { opacity: 0.1; }
-  4.6%     { opacity: 1; }
-  6%       { opacity: 0; }
-  22%      { opacity: 0; }
-  22.6%    { opacity: 0.6; }
-  23.4%    { opacity: 0; }
-  61%      { opacity: 0; }
-  61.5%    { opacity: 0.9; }
-  62.4%    { opacity: 0.2; }
-  63%      { opacity: 0.7; }
-  64.4%    { opacity: 0; }
-  100%     { opacity: 0; }
-}
-/* An aurora does not slide across the sky, it BREATHES along its own length:
-   the curtain brightens in one place, dims in another, and the whole sheet
-   leans. Two rates, neither a multiple of the other. */
-@keyframes relaxAuroraA {
-  from { transform: translate3d(-4%, 0, 0) skewX(-4deg) scaleY(0.92); opacity: 0.7; }
-  to   { transform: translate3d(5%, 0, 0) skewX(6deg) scaleY(1.1); opacity: 1; }
-}
-@keyframes relaxAuroraB {
-  from { transform: translate3d(4%, 0, 0) skewX(5deg) scaleY(1.08); opacity: 1; }
-  to   { transform: translate3d(-6%, 0, 0) skewX(-3deg) scaleY(0.9); opacity: 0.6; }
-}
-/* Anemones open and close on the swell. */
-@keyframes relaxAnemone {
-  from { transform: scale(0.98); }
-  to   { transform: scale(1.03); }
-}
-/* An afternoon moving across a room, over about three of them. */
-@keyframes relaxSunbeamCrawl {
-  from { transform: translate3d(-7%, 0, 0) skewX(-2deg); }
-  to   { transform: translate3d(9%, 0, 0) skewX(3deg); }
-}
-/* A balloon string trails; it does not hang straight down. */
-@keyframes relaxBalloonString {
-  from { transform: rotate(-11deg); }
-  to   { transform: rotate(9deg); }
-}
-/* The bows on a kite tail lag one after another, which is why each one gets
-   its own delay rather than all of them sharing a single sway. */
-@keyframes relaxKiteTail {
-  from { transform: rotate(-24deg); }
-  to   { transform: rotate(20deg); }
-}
-/* A flare's parachute breathes as it comes down. */
-@keyframes relaxChute {
-  from { transform: scaleX(0.9) rotate(-4deg); }
-  to   { transform: scaleX(1.06) rotate(5deg); }
-}
-@keyframes relaxGrain {
-  0%   { transform: translate3d(0, 0, 0); }
-  20%  { transform: translate3d(-3%, 1.5%, 0); }
-  40%  { transform: translate3d(2%, -2.5%, 0); }
-  60%  { transform: translate3d(-1.5%, -1%, 0); }
-  80%  { transform: translate3d(2.5%, 2%, 0); }
-  100% { transform: translate3d(0, 0, 0); }
-}
-@keyframes relaxMoonClimb {
-  from { transform: translate3d(-26%, 46%, 0); }
-  to   { transform: translate3d(22%, -30%, 0); }
-}
-
-/* Stress Reliefer — a candle flame, and the breath of a bed of coals.
-   Both live in CSS rather than the RAF loop for the same reason the bloom
-   unfurl does: they are per-particle decoration that never needs to know
-   anything, and thirty of them animating on the compositor costs the main
-   thread nothing. A flame leans as well as scales — a flame that only pulses
-   reads as a light bulb. */
-@keyframes relaxFlame {
-  0%   { transform: scale(0.94, 1.06) rotate(-3deg) translateX(-4%); }
-  50%  { transform: scale(1.06, 0.95) rotate(2deg)  translateX(3%); }
-  100% { transform: scale(0.97, 1.09) rotate(-1deg) translateX(-1%); }
-}
-@keyframes relaxEmberBreath {
-  from { opacity: 0.72; transform: scaleY(0.94); }
-  to   { opacity: 1;    transform: scaleY(1.06); }
-}
-
-/* Stress Reliefer — the koi pond.
-   The water is CSS and only CSS: two nets of caustics on the floor, a third
-   finer one on the surface, the sky lying on top of it and a sheet of wind
-   lines crawling across. All of it is a transform on a composited layer, so a
-   pond nobody is feeding costs the main thread exactly nothing — the RAF loop
-   is reserved for the twelve animals, which are the only things in it that
-   have to think. Every cycle is a prime-ish length against its neighbours so
-   the nets never lock into step and start reading as one moving sheet.
-   Layers are oversized (inset: -16%) precisely so they can drift without ever
-   showing an edge. */
-@keyframes relaxKoiCausA {
-  0%   { transform: translate3d(-2.2%, -1.2%, 0) scale(1.06); }
-  50%  { transform: translate3d(3.1%, 2.4%, 0)   scale(1.15); }
-  100% { transform: translate3d(-2.2%, -1.2%, 0) scale(1.06); }
-}
-@keyframes relaxKoiCausB {
-  0%   { transform: translate3d(2.6%, 1.4%, 0)   scale(1.13); }
-  50%  { transform: translate3d(-3.4%, -2.1%, 0) scale(1.04); }
-  100% { transform: translate3d(2.6%, 1.4%, 0)   scale(1.13); }
-}
-/* The surface glitter breathes as well as drifts — a cloud going over. */
-@keyframes relaxKoiShimmer {
-  from { opacity: 0.45; }
-  to   { opacity: 1; }
-}
-/* Wind on the water. The lines repeat every 11px along the gradient's axis, so
-   the loop travels exactly one period and there is no seam at the wrap. */
-@keyframes relaxKoiWind {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(0, 11px, 0); }
-}
-/* Sky and silt: slow enough that you cannot catch either of them moving. */
-@keyframes relaxKoiSky {
-  0%   { transform: translate3d(-1.5%, 1%, 0) scale(1.02); }
-  50%  { transform: translate3d(2.5%, -1.5%, 0) scale(1.09); }
-  100% { transform: translate3d(-1.5%, 1%, 0) scale(1.02); }
-}
-@keyframes relaxKoiDrift {
-  0%   { transform: translate3d(0, 0, 0); }
-  50%  { transform: translate3d(2.4%, -1.8%, 0); }
-  100% { transform: translate3d(0, 0, 0); }
-}
-/* A pad rides the ripples; it does not swim. Almost nothing, very slowly. */
-@keyframes relaxKoiPad {
-  from { transform: translate3d(-3px, 2px, 0) rotate(-1.3deg); }
-  to   { transform: translate3d(3px, -2px, 0) rotate(1.6deg); }
-}
-@keyframes relaxKoiLotus {
-  from { transform: rotate(-2deg) scale(0.985); }
-  to   { transform: rotate(2.4deg) scale(1.015); }
-}
-/* The fish's own moving parts. These hang off segments that are already being
-   swept by the spine, so each one only has to add its own flutter — a pectoral
-   fin sculling, a caudal fan opening and closing, a barbel trailing. */
-@keyframes relaxKoiFinL {
-  from { transform: rotate(-30deg); }
-  to   { transform: rotate(-4deg); }
-}
-@keyframes relaxKoiFinR {
-  from { transform: rotate(30deg); }
-  to   { transform: rotate(4deg); }
-}
-@keyframes relaxKoiTail {
-  from { transform: rotate(-5deg) scaleY(0.86); }
-  to   { transform: rotate(5deg)  scaleY(1.1); }
-}
-@keyframes relaxKoiBarbel {
-  from { transform: rotate(-16deg); }
-  to   { transform: rotate(-3deg); }
-}
-
-/* Stress Reliefer — the Blooming Garden unfurl.
-   These run on the plant's CHILDREN (stem, leaves, head) rather than in the RAF
-   loop, so a bed of thirty plants opening at once costs the main thread nothing;
-   relaxEffects.ts only ever writes the wrapper's sway. Each element's resting
-   style IS its finished state, which is what makes the reduced-motion rule at
-   the bottom work: kill the animation and the flower is simply already open. */
-@keyframes bloom-stem-grow {
-  from { transform: rotate(var(--stem-lean, 0deg)) scaleY(0); }
-  to   { transform: rotate(var(--stem-lean, 0deg)) scaleY(1); }
-}
-
-@keyframes bloom-leaf-open {
-  0%   { transform: rotate(var(--leaf-tilt)) scale(0); opacity: 0; }
-  70%  { transform: rotate(var(--leaf-tilt)) scale(1.12); opacity: 1; }
-  100% { transform: rotate(var(--leaf-tilt)) scale(1); opacity: 1; }
-}
-
-/* A bud that swells, tips over as it takes the weight, then settles open —
-   coming to rest at the lean its own stalk is carrying, not at vertical. */
-@keyframes bloom-head-open {
-  0%   { transform: scale(0.05) rotate(calc(var(--head-tilt, 0deg) - 38deg)); opacity: 0; }
-  30%  { transform: scale(0.42) rotate(calc(var(--head-tilt, 0deg) - 16deg)); opacity: 1; }
-  68%  { transform: scale(1.12) rotate(calc(var(--head-tilt, 0deg) + 6deg)); }
-  85%  { transform: scale(0.97) rotate(calc(var(--head-tilt, 0deg) - 2deg)); }
-  100% { transform: scale(1) rotate(var(--head-tilt, 0deg)); opacity: 1; }
-}
-
-.bloom-stem {
-  transform: rotate(var(--stem-lean, 0deg));
-  animation-name: bloom-stem-grow;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  animation-fill-mode: both;
-}
-
-.bloom-leaf {
-  transform: rotate(var(--leaf-tilt));
-  animation: bloom-leaf-open 620ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
-}
-
-.bloom-head {
-  transform: rotate(var(--head-tilt, 0deg));
-  animation: bloom-head-open 900ms cubic-bezier(0.2, 1.1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* The tool is opt-in — you pick an effect and press the canvas — so the
-     flowers still arrive. What goes is the growth: no swelling, no tipping,
-     no overshoot. The plant is simply there, already open. */
-  .bloom-stem,
-  .bloom-leaf,
-  .bloom-head { animation: none; }
-
-  /* Same bargain for the flame and the coals: the candle is still lit and the
-     bed still glows, they just stop moving. Their resting style is the lit
-     state, so killing the animation leaves something correct behind. */
-  .relax-flame { animation: none; }
-
-  /* And for the immersions: the sky, the sea and the light all stay exactly
-     where they were built. Every one of these layers is painted correctly at
-     its starting frame, so stopping them leaves a still photograph of the
-     place rather than an empty screen. The one exception is the dusk wash,
-     which is allowed to finish — its whole point is that the light goes, and
-     freezing it at noon would be the wrong picture to leave someone with. */
-  [data-relax-layer] * {
-    animation-name: none !important;
-  }
-}
-
 /* Canvas transform layer */
 .canvas-world {
   position: absolute;
@@ -1016,24 +459,12 @@ html, body {
    element's own colour changed, the text you could actually SEE did not.
    Inheriting the block's colour at low opacity means the empty block shows you
    the style it will have. */
-.text-block-editable:empty::before,
-.quote-attribution:empty::before {
+.text-block-editable:empty::before {
   content: attr(data-placeholder);
   color: currentColor;
   opacity: 0.4;
   font-style: normal;
   pointer-events: none;
-}
-
-/* An unattributed quote should not advertise the empty slot to the room —
-   it only offers itself once you are already inside the block. */
-.quote-attribution:empty::before {
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-.canvas-object:hover .quote-attribution:empty::before,
-.quote-attribution:focus:empty::before {
-  opacity: 0.42;
 }
 
 .text-block-editable h1,
@@ -1070,109 +501,30 @@ html, body {
    Only `transform` and `opacity` animate. The cast shadow is a pseudo-element
    whose opacity rides along, rather than an animated box-shadow, which would
    repaint the note on every frame. */
-/* THE MATERIAL.
-
-   What used to be here was a 12px-rounded rectangle filled with a pale
-   pastel and wearing `--shadow-md`, the same shadow as every card in the
-   app. It read as a card that happened to be yellow.
-
-   Paper is not a card, and the difference is four things:
-
-   1. Corners.   A Post-it is guillotined, not rounded. 2px, and the
-                 bottom-right is squarer still because it is peeling.
-   2. Shadow.    A sheet of paper is 0.1mm thick. It gets a TIGHT contact
-                 shadow right under the edge, not a card's soft 12px cloud
-                 — that cloud is what made these float like glass panels.
-   3. Grain.     Real stock is fibrous and unevenly lit. `::before` lays
-                 down turbulence plus the light falling across a sheet that
-                 curls away from the wall below the glue line.
-   4. Tilt.      Nobody sticks a note on square. Each one leans by a degree
-                 or so, derived from its id so it never changes.
-
-   The colour still arrives as an inline `background` from the object's
-   style, which is why none of the texture lives on this element: the
-   shorthand would blow `background-image` away every time. It all sits on
-   the overlay instead. */
 .sticky-note {
   position: relative;
   font-family: 'Inter', sans-serif;
-  padding: 18px 20px 22px;
-  /* Cut, not moulded. The bottom-right is the corner that lifts. */
-  border-radius: 2px 2px 1px 2px;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   min-width: 180px;
   min-height: 120px;
   transform-origin: 50% 0%;
-  transform: perspective(760px) rotateX(1.1deg) rotate(var(--sticky-tilt, 0deg));
-  box-shadow:
-    /* the edge sitting on the surface */
-    0 1px 1px rgba(45, 42, 38, 0.20),
-    /* the lifted bottom throwing a short, soft shadow */
-    0 7px 16px -9px rgba(45, 42, 38, 0.42);
+  transform: perspective(760px) rotateX(1.1deg);
   transition: box-shadow 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Paper stock and the light on it.
-
-   Three stacked layers, all multiplying into whatever colour the note was
-   given: the fibre, the seam where the adhesive band ends, and the shading
-   of a sheet that is flat at the top and hanging free at the bottom. */
+/* The paper curving away from the wall as it leaves the adhesive. */
 .sticky-note::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image:
-    /* Where the adhesive stops. This started as a hairline seam and it was
-       wrong twice over: a real note shows no line on its printed face, and
-       at 26% down the rule landed straight through the first line of text.
-       What you actually see is a change in sheen — the glued band is held
-       flat and dull, the paper below it starts to catch the light. So it is
-       a soft ramp, high enough to stay clear of the writing. */
-    linear-gradient(to bottom,
-      rgba(45, 42, 38, 0.055) 0%,
-      rgba(45, 42, 38, 0.045) 13%,
-      rgba(255, 255, 255, 0.16) 19%,
-      rgba(255, 255, 255, 0.28) 40%,
-      rgba(255, 255, 255, 0.10) 72%,
-      rgba(45, 42, 38, 0.09) 100%),
-    /* fibre */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23p)' opacity='0.34'/%3E%3C/svg%3E");
-  background-size: 100% 100%, 140px 140px;
-  mix-blend-mode: multiply;
-  opacity: 0.9;
+  inset: auto 0 0 0;
+  height: 26%;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0));
+  opacity: 0.85;
   transition: opacity 0.2s ease;
-}
-
-/* The corner that has stopped sticking.
-
-   A triangle occupying the bottom-right, clipped along the fold. What you
-   are looking at is the BACK of the paper: unprinted, so it reads lighter
-   and flatter than the face, and it throws a short shadow back onto the
-   note along the crease. The first pass at this was a plain square with a
-   diagonal gradient, which just looked like a smudge — a fold needs a hard
-   edge on the crease side to be legible as a fold.
-
-   Clipping the note itself would have been the literal way to do it, and
-   would also have clipped the cast shadow and the selection ring. */
-.sticky-note .sticky-curl {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 30px;
-  height: 30px;
   pointer-events: none;
-  /* the flap: bottom-right half of the box, folded along the crease */
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-  background: linear-gradient(
-    315deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.42) 38%,
-    rgba(45, 42, 38, 0.10) 78%,
-    rgba(45, 42, 38, 0.26) 100%);
-  /* the shadow the raised flap drops back onto the sheet */
-  filter: drop-shadow(-2px -2px 2px rgba(45, 42, 38, 0.28));
-  transition: width 0.22s ease, height 0.22s ease;
 }
 
 /* What the lifted bottom edge casts onto the canvas underneath it. */
@@ -1193,13 +545,7 @@ html, body {
 /* `:not(.dragging)` matters: without it, every note the cursor crosses while
    you haul one across the board flutters in its wake. */
 .canvas-object:not(.dragging):hover .sticky-note {
-  /* The paper lifts a little further off the surface — the contact shadow
-     softens and travels, which is what "off the wall" looks like. It is
-     still paper, so it never grows into the card shadow this used to
-     borrow (`--shadow-lg`), which read as a floating glass panel. */
-  box-shadow:
-    0 2px 2px rgba(45, 42, 38, 0.16),
-    0 14px 26px -12px rgba(45, 42, 38, 0.50);
+  box-shadow: var(--shadow-lg);
   will-change: transform;
   animation: sticky-flutter 0.62s cubic-bezier(0.33, 1, 0.68, 1) both;
 }
@@ -1208,58 +554,52 @@ html, body {
   opacity: 0.95;
 }
 
-/* The corner peels back further when the note is disturbed. */
-.canvas-object:not(.dragging):hover .sticky-note .sticky-curl {
-  width: 34px;
-  height: 34px;
+.canvas-object:not(.dragging):hover .sticky-note::before {
+  opacity: 1;
 }
 
 /* Swings that shrink — the note lifts, overshoots past its rest angle, and
-   settles. Ending ON the rest angle (not at 0) is what stops the snap-back.
-
-   Every frame carries the note's own `--sticky-tilt` through. Leaving it
-   out (as these did) snapped each note square to the board the instant the
-   cursor touched it, then dropped it back on the lean when it left. */
+   settles. Ending ON the rest angle (not at 0) is what stops the snap-back. */
 @keyframes sticky-flutter {
-  0% { transform: perspective(760px) rotateX(1.1deg) rotate(var(--sticky-tilt, 0deg)); }
-  26% { transform: perspective(760px) rotateX(8.4deg) rotate(var(--sticky-tilt, 0deg)); }
-  50% { transform: perspective(760px) rotateX(-1.6deg) rotate(var(--sticky-tilt, 0deg)); }
-  72% { transform: perspective(760px) rotateX(3.4deg) rotate(var(--sticky-tilt, 0deg)); }
-  88% { transform: perspective(760px) rotateX(0.4deg) rotate(var(--sticky-tilt, 0deg)); }
-  100% { transform: perspective(760px) rotateX(1.1deg) rotate(var(--sticky-tilt, 0deg)); }
+  0% {
+    transform: perspective(760px) rotateX(1.1deg);
+  }
+
+  26% {
+    transform: perspective(760px) rotateX(8.4deg);
+  }
+
+  50% {
+    transform: perspective(760px) rotateX(-1.6deg);
+  }
+
+  72% {
+    transform: perspective(760px) rotateX(3.4deg);
+  }
+
+  88% {
+    transform: perspective(760px) rotateX(0.4deg);
+  }
+
+  100% {
+    transform: perspective(760px) rotateX(1.1deg);
+  }
 }
 
-/* Typing into a note should not have it bobbing under the caret — and a
-   note being written on is a note pressed flat under a hand, so it loses
-   its lean too. */
+/* Typing into a note should not have it bobbing under the caret. */
 .canvas-object .sticky-note:has(.text-block-editable) {
   animation: none !important;
   transform: perspective(760px) rotateX(0deg);
 }
 
-/* On a dark board a dark shadow is invisible, so the note's edge dissolves
-   into the canvas and the paper stops reading as a physical object. The
-   contact shadow deepens (it has further to fall before it disappears) and
-   the top edge picks up a hairline of the light the sheet is catching. */
-[data-canvas-theme="dark"] .sticky-note {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 1px 2px rgba(0, 0, 0, 0.55),
-    0 8px 20px -8px rgba(0, 0, 0, 0.70);
-}
-
-[data-canvas-theme="dark"] .canvas-object:not(.dragging):hover .sticky-note {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 4px rgba(0, 0, 0, 0.55),
-    0 16px 32px -12px rgba(0, 0, 0, 0.78);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .canvas-object:not(.dragging):hover .sticky-note { animation: none; }
-  .sticky-note { transition: box-shadow 0.2s ease; }
-  /* The curl still grows on hover; it is a 22ms width change, not motion
-     that travels, so it stays. The flutter is what goes. */
+  .canvas-object:not(.dragging):hover .sticky-note {
+    animation: none;
+  }
+
+  .sticky-note {
+    transition: box-shadow 0.2s ease;
+  }
 }
 
 /* Floating card */
@@ -1356,8 +696,17 @@ html, body {
 }
 
 @keyframes savePulse {
-  0%, 100% { opacity: 0.4; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.2); }
+
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
 }
 
 /* Glow cursor */
@@ -1398,53 +747,85 @@ html, body {
   overflow: hidden;
   color: #E7E7EC;
   /* A soft neutral dim — the board shows straight through, no colour cast. */
-  background: radial-gradient(circle at 50% 50%, rgba(10,11,15,0.50) 0%, rgba(10,11,15,0.34) 44%, rgba(10,11,15,0.10) 100%);
+  background: radial-gradient(circle at 50% 50%, rgba(10, 11, 15, 0.50) 0%, rgba(10, 11, 15, 0.34) 44%, rgba(10, 11, 15, 0.10) 100%);
   backdrop-filter: blur(1px);
   -webkit-backdrop-filter: blur(1px);
   user-select: none;
-  pointer-events: none; /* never freeze the canvas — widgets opt back in below */
+  pointer-events: none;
+  /* never freeze the canvas — widgets opt back in below */
 }
+
 /* zoomable field holding the packed results (scroll to scale it) */
 .singularity-field {
-  position: fixed; inset: 0; z-index: 2;
-  pointer-events: none; transform-origin: 50% 50%; will-change: transform;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .singularity-stars {
-  position: absolute; inset: -30%;
+  position: absolute;
+  inset: -30%;
   background-image:
-    radial-gradient(1.2px 1.2px at 30% 40%, rgba(255,255,255,0.55), transparent),
-    radial-gradient(1px 1px at 70% 60%, rgba(220,225,255,0.45), transparent),
-    radial-gradient(1.3px 1.3px at 82% 26%, rgba(255,255,255,0.5), transparent),
-    radial-gradient(1px 1px at 18% 72%, rgba(255,255,255,0.4), transparent);
+    radial-gradient(1.2px 1.2px at 30% 40%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 70% 60%, rgba(220, 225, 255, 0.45), transparent),
+    radial-gradient(1.3px 1.3px at 82% 26%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 18% 72%, rgba(255, 255, 255, 0.4), transparent);
   background-size: 520px 520px, 640px 640px, 560px 560px, 600px 600px;
   animation: singDrift 120s linear infinite;
-  opacity: 0.5; pointer-events: none;
+  opacity: 0.5;
+  pointer-events: none;
 }
+
 @keyframes singDrift {
-  from { transform: translate3d(0,0,0); }
-  to   { transform: translate3d(-40px,-28px,0); }
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-40px, -28px, 0);
+  }
 }
 
 .singularity-core-wrap {
-  position: absolute; width: 0; height: 0;
-  transform: translate(-50%, -50%); pointer-events: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
+
 .singularity-ring {
-  position: absolute; border-radius: 50%;
-  transform: translate(-50%, -50%); left: 0; top: 0;
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  left: 0;
+  top: 0;
 }
+
 .singularity-ring.r1 {
-  width: 132px; height: 132px; margin: -66px 0 0 -66px;
+  width: 132px;
+  height: 132px;
+  margin: -66px 0 0 -66px;
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
+
 .singularity-ring.r2 {
-  width: 210px; height: 210px; margin: -105px 0 0 -105px;
+  width: 210px;
+  height: 210px;
+  margin: -105px 0 0 -105px;
   border: 1px dashed rgba(255, 255, 255, 0.045);
 }
+
 .singularity-core {
-  position: absolute; left: 0; top: 0;
-  width: 72px; height: 72px; margin: -36px 0 0 -36px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, #000 0%, #000 44%, #14141c 62%, transparent 78%);
   box-shadow:
@@ -1452,123 +833,261 @@ html, body {
     inset 0 0 16px 3px rgba(180, 188, 210, 0.26);
   animation: singBreathe 5s ease-in-out infinite;
 }
+
 @keyframes singBreathe {
-  0%, 100% { box-shadow: 0 0 24px 3px rgba(120,130,165,0.18), inset 0 0 16px 3px rgba(180,188,210,0.26); }
-  50%      { box-shadow: 0 0 32px 6px rgba(140,150,185,0.24), inset 0 0 20px 4px rgba(200,208,228,0.34); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 24px 3px rgba(120, 130, 165, 0.18), inset 0 0 16px 3px rgba(180, 188, 210, 0.26);
+  }
+
+  50% {
+    box-shadow: 0 0 32px 6px rgba(140, 150, 185, 0.24), inset 0 0 20px 4px rgba(200, 208, 228, 0.34);
+  }
 }
+
 .singularity-pulse {
-  position: absolute; left: 0; top: 0;
-  width: 72px; height: 72px; margin: -36px 0 0 -36px;
-  border-radius: 50%; border: 1.5px solid rgba(200, 205, 225, 0.4);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(200, 205, 225, 0.4);
 }
 
 .singularity-search-wrap {
-  position: absolute; transform: translate(-50%, -50%);
+  position: absolute;
+  transform: translate(-50%, -50%);
   width: min(320px, 78vw);
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  z-index: 4; pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 4;
+  pointer-events: auto;
 }
+
 .singularity-search {
   width: 100%;
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 11px; border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
   background: rgba(20, 21, 27, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(10px);
 }
-.singularity-search-icon { color: rgba(180, 184, 198, 0.85); font-size: 12px; }
+
+.singularity-search-icon {
+  color: rgba(180, 184, 198, 0.85);
+  font-size: 12px;
+}
+
 .singularity-input {
-  flex: 1; min-width: 0;
-  background: transparent; border: none; outline: none;
-  color: #ECEDF1; font-size: 13.5px; letter-spacing: 0.01em;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ECEDF1;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
   font-family: 'Outfit', sans-serif;
 }
-.singularity-input::placeholder { color: rgba(180, 184, 198, 0.5); }
+
+.singularity-input::placeholder {
+  color: rgba(180, 184, 198, 0.5);
+}
+
 .singularity-close {
-  flex-shrink: 0; width: 20px; height: 20px; border-radius: 7px;
-  display: flex; align-items: center; justify-content: center;
-  color: rgba(200, 204, 216, 0.7); font-size: 11px; cursor: pointer;
-  border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.03);
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(200, 204, 216, 0.7);
+  font-size: 11px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
   transition: all 0.15s;
 }
-.singularity-close:hover { color: #fff; background: rgba(255,255,255,0.14); }
+
+.singularity-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
 .singularity-status {
-  font-size: 10px; letter-spacing: 0.03em;
+  font-size: 10px;
+  letter-spacing: 0.03em;
   color: rgba(190, 194, 208, 0.65);
 }
 
 /* one packed result */
 .singularity-chip-wrap {
-  position: absolute; transform: translate(-50%, -50%);
-  z-index: 2; pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  pointer-events: auto;
 }
+
 /* While a chip is being dragged out, let the pointer fall through every widget
    so the CANVAS underneath is the drop target (the overlay is already
    pointer-events:none, so the board is live the whole time). */
 .singularity-overlay.dragging .singularity-chip-wrap,
-.singularity-overlay.dragging .singularity-search-wrap { pointer-events: none; }
+.singularity-overlay.dragging .singularity-search-wrap {
+  pointer-events: none;
+}
+
 .singularity-chip {
   width: 158px;
-  display: flex; flex-direction: column; gap: 3px;
-  padding: 6px 8px; border-radius: 10px; cursor: grab;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: grab;
   background: rgba(26, 27, 33, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s;
 }
-.singularity-chip:active { cursor: grabbing; }
-.singularity-chip.cross { width: 168px; background: rgba(22, 23, 29, 0.94); }
+
+.singularity-chip:active {
+  cursor: grabbing;
+}
+
+.singularity-chip.cross {
+  width: 168px;
+  background: rgba(22, 23, 29, 0.94);
+}
+
 .singularity-chip:hover {
   transform: translateY(-1px);
   border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
   background: rgba(36, 37, 44, 0.97);
   z-index: 5;
 }
+
 .singularity-chip .sg-canvas {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 8.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: rgba(178, 182, 196, 0.8);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
 .singularity-chip .sg-canvas .dot {
-  width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
   background: rgba(150, 154, 172, 0.9);
 }
-.singularity-chip .sg-row { display: flex; align-items: center; gap: 7px; }
+
+.singularity-chip .sg-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .singularity-chip-glyph {
-  flex-shrink: 0; width: 18px; height: 18px; border-radius: 5px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 11px; color: #b8bac6; background: rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #b8bac6;
+  background: rgba(255, 255, 255, 0.07);
 }
+
 .singularity-chip-text {
-  flex: 1; min-width: 0; font-size: 11.5px; color: #E7E8ED; line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: #E7E8ED;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
 .singularity-chip-copy {
-  flex-shrink: 0; width: 18px; height: 18px; border-radius: 5px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 10px; cursor: pointer;
-  color: rgba(200, 204, 216, 0.65); background: transparent; border: none;
-  opacity: 0; transition: opacity 0.15s, color 0.15s, background 0.15s;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+  color: rgba(200, 204, 216, 0.65);
+  background: transparent;
+  border: none;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
 }
-.singularity-chip:hover .singularity-chip-copy { opacity: 1; }
-.singularity-chip-copy:hover { color: #fff; background: rgba(255,255,255,0.14); }
+
+.singularity-chip:hover .singularity-chip-copy {
+  opacity: 1;
+}
+
+.singularity-chip-copy:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
 
 .singularity-empty {
-  position: absolute; left: 50%; top: calc(50% + 84px); transform: translateX(-50%);
-  font-size: 12px; color: rgba(185, 189, 202, 0.6); pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 84px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: rgba(185, 189, 202, 0.6);
+  pointer-events: none;
 }
+
 .singularity-hint {
-  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
-  font-size: 10.5px; letter-spacing: 0.02em; text-align: center;
-  color: rgba(180, 184, 198, 0.45); white-space: nowrap; pointer-events: none;
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: rgba(180, 184, 198, 0.45);
+  white-space: nowrap;
+  pointer-events: none;
 }
-.singularity-hint b { color: rgba(210, 213, 224, 0.75); font-weight: 700; }
+
+.singularity-hint b {
+  color: rgba(210, 213, 224, 0.75);
+  font-weight: 700;
+}
 
 @media (max-width: 640px) {
-  .singularity-hint { white-space: normal; width: 90vw; }
+  .singularity-hint {
+    white-space: normal;
+    width: 90vw;
+  }
 }
 
 /* Plus menu */
@@ -1680,8 +1199,13 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .canvas-object .text-block-display { transition: none; }
-  .semantic-gist { animation: none; }
+  .canvas-object .text-block-display {
+    transition: none;
+  }
+
+  .semantic-gist {
+    animation: none;
+  }
 }
 
 /* Image block */
@@ -1710,7 +1234,7 @@ html, body {
 
 /* Landing page */
 .landing-gradient {
-  background: 
+  background:
     radial-gradient(ellipse 80% 50% at 50% -20%, rgba(var(--accent-rgb), 0.08) 0%, transparent 100%),
     radial-gradient(ellipse 60% 40% at 80% 50%, rgba(var(--accent-rgb), 0.05) 0%, transparent 100%),
     var(--bg-primary);
@@ -1727,6 +1251,7 @@ html, body {
     opacity: 0;
     transform: scale(0.85);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -1739,8 +1264,15 @@ html, body {
 
 /* Pulse animation for search results */
 @keyframes resultPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); }
-  50% { box-shadow: 0 0 0 12px rgba(var(--accent-rgb), 0.15); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0);
+  }
+
+  50% {
+    box-shadow: 0 0 0 12px rgba(var(--accent-rgb), 0.15);
+  }
 }
 
 .result-pulse {
@@ -1793,18 +1325,22 @@ html, body {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
+
 .props-rail-scroll::-webkit-scrollbar {
   width: 8px;
 }
+
 .props-rail-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .props-rail-scroll::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 8px;
   border: 2.5px solid transparent;
   background-clip: content-box;
 }
+
 .props-rail-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--text-tertiary);
   background-clip: content-box;
@@ -1842,6 +1378,7 @@ html, body {
     bottom: auto !important;
     right: 24px !important;
   }
+
   .props-rail {
     top: 268px;
     right: 24px;
@@ -1876,6 +1413,7 @@ html, body {
      preview text sits in a pale box cut out of the card. */
   --preview-scrim: rgba(16, 15, 14, 0.96);
 }
+
 /* …and exactly the dark well, whichever paper preset is applied: `.clay-inset`
    on dark is 26% black over the card, so mixing the same two gives a scrim that
    is invisible against it instead of approximately right for one preset. */
@@ -1884,16 +1422,32 @@ html, body {
     --preview-scrim: color-mix(in srgb, var(--bg-secondary) 72%, #000 28%);
   }
 }
+
 :root[data-canvas-theme="dark"] .focus-overlay {
   background: rgba(10, 10, 12, 0.72);
 }
+
 :root[data-canvas-theme="dark"] .search-overlay {
   background: rgba(10, 10, 12, 0.82);
 }
 
-/* Clay & glass materials are hardcoded cream in light mode — give them dark,
-   theme-tinted surfaces so every modal/panel built on them (Collaborate,
-   Scenes, Margins, Shortcuts, tour bar…) stays legible on dark paper. */
+/* Clay & glass materials adapt to whichever light or dark theme preset is
+   applied on the document root so both the Home dashboard and canvas panels
+   feel cohesive across all 12 themes. */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  :root[data-canvas-theme="light"] .clay-card,
+  :root[data-canvas-theme="light"] .tool-panel {
+    background: color-mix(in srgb, var(--bg-primary) 38%, #ffffff 62%);
+    border-color: rgba(var(--accent-rgb), 0.14);
+  }
+  :root[data-canvas-theme="light"] .clay-inset {
+    background: color-mix(in srgb, var(--bg-secondary) 82%, rgba(45, 42, 38, 0.05) 18%);
+  }
+  :root[data-canvas-theme="light"] {
+    --preview-scrim: color-mix(in srgb, var(--bg-secondary) 86%, #ffffff 14%);
+  }
+}
+
 :root[data-canvas-theme="dark"] .clay-card,
 :root[data-canvas-theme="dark"] .tool-panel {
   background: var(--bg-secondary);
@@ -1904,12 +1458,14 @@ html, body {
     0 20px 44px -18px rgba(0, 0, 0, 0.65),
     0 5px 12px -6px rgba(0, 0, 0, 0.5);
 }
+
 :root[data-canvas-theme="dark"] .clay-inset {
   background: rgba(0, 0, 0, 0.26);
   box-shadow:
     inset 0 2px 6px rgba(0, 0, 0, 0.45),
     inset 0 -1px 0 rgba(255, 255, 255, 0.05);
 }
+
 :root[data-canvas-theme="dark"] .glass-bar {
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(255, 255, 255, 0.10);
@@ -1917,10 +1473,12 @@ html, body {
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 10px 30px -16px rgba(0, 0, 0, 0.6);
 }
+
 :root[data-canvas-theme="dark"] .clay-skeleton {
-  background: linear-gradient(90deg, rgba(255,255,255,0.035) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.035) 75%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.035) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.035) 75%);
   background-size: 800px 100%;
 }
+
 :root[data-canvas-theme="dark"] .paper-texture {
   background-image:
     radial-gradient(ellipse at 20% 50%, rgba(255, 255, 255, 0.02) 0%, transparent 50%),
@@ -1931,25 +1489,94 @@ html, body {
 /* ---- AI Agent chat panel ------------------------------------------------- */
 /* Reveal an assistant message's actions (Add to canvas / Copy) on hover. These
    rules carry real specificity, so they win over the unlayered `*` reset. */
-.agent-msg:hover .agent-msg-actions { opacity: 1 !important; }
+.agent-msg:hover .agent-msg-actions {
+  opacity: 1 !important;
+}
 
 /* Markdown rendered inside an assistant bubble — restore the spacing the global
    reset zeroes out (higher specificity than `*`, so these apply). */
-.agent-md p { margin: 0 0 8px; }
-.agent-md p:last-child { margin-bottom: 0; }
-.agent-md ul, .agent-md ol { margin: 4px 0 8px; padding-left: 20px; }
-.agent-md ul { list-style: disc; }
-.agent-md ol { list-style: decimal; }
-.agent-md li { margin: 3px 0; }
-.agent-md h1 { font-size: 17px; font-weight: 700; margin: 12px 0 6px; }
-.agent-md h2 { font-size: 15px; font-weight: 700; margin: 12px 0 6px; }
-.agent-md h3 { font-size: 13.5px; font-weight: 700; margin: 10px 0 5px; }
-.agent-md h1:first-child, .agent-md h2:first-child, .agent-md h3:first-child { margin-top: 0; }
-.agent-md pre { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,0.28); overflow-x: auto; }
-.agent-md :not(pre) > code { background: rgba(0,0,0,0.08); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
-.agent-md pre code { background: none; padding: 0; color: #e6e9ef; }
-.agent-md blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--accent); opacity: 0.9; }
-.agent-md a { color: var(--accent); text-decoration: underline; }
+.agent-md p {
+  margin: 0 0 8px;
+}
+
+.agent-md p:last-child {
+  margin-bottom: 0;
+}
+
+.agent-md ul,
+.agent-md ol {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.agent-md ul {
+  list-style: disc;
+}
+
+.agent-md ol {
+  list-style: decimal;
+}
+
+.agent-md li {
+  margin: 3px 0;
+}
+
+.agent-md h1 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+}
+
+.agent-md h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+}
+
+.agent-md h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin: 10px 0 5px;
+}
+
+.agent-md h1:first-child,
+.agent-md h2:first-child,
+.agent-md h3:first-child {
+  margin-top: 0;
+}
+
+.agent-md pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  overflow-x: auto;
+}
+
+.agent-md :not(pre)>code {
+  background: rgba(0, 0, 0, 0.08);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.agent-md pre code {
+  background: none;
+  padding: 0;
+  color: #e6e9ef;
+}
+
+.agent-md blockquote {
+  margin: 8px 0;
+  padding: 4px 12px;
+  border-left: 3px solid var(--accent);
+  opacity: 0.9;
+}
+
+.agent-md a {
+  color: var(--accent);
+  text-decoration: underline;
+}
 
 /* --- RichText writing marks & interactive chips --------------------------
    Class selectors (not `*`) so they win over the unlayered global reset, same
@@ -1964,6 +1591,7 @@ html, body {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+
 [data-canvas-theme="dark"] .rich-text .rich-highlight {
   background: linear-gradient(transparent 8%, rgba(250, 204, 21, 0.30) 8%, rgba(250, 204, 21, 0.30) 92%, transparent 92%);
 }
@@ -1983,11 +1611,16 @@ html, body {
   white-space: normal;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
+
 .rich-text .mention-chip:hover {
   background: rgba(var(--accent-rgb), 0.22);
   border-color: rgba(var(--accent-rgb), 0.5);
 }
-.rich-text .mention-chip .mention-at { opacity: 0.6; margin-right: 1px; }
+
+.rich-text .mention-chip .mention-at {
+  opacity: 0.6;
+  margin-right: 1px;
+}
 
 /* Collapsible toggle chevron. */
 .rich-text .toggle-chevron {
@@ -2001,7 +1634,10 @@ html, body {
   width: 14px;
   height: 14px;
 }
-.rich-text .toggle-chevron:hover { color: var(--accent); }
+
+.rich-text .toggle-chevron:hover {
+  color: var(--accent);
+}
 
 /* ||spoiler|| — a redaction bar that clears when clicked. */
 .rich-text .spoiler {
@@ -2013,6 +1649,7 @@ html, body {
   user-select: none;
   transition: color 0.15s ease, background 0.15s ease;
 }
+
 .rich-text .spoiler.revealed {
   background: var(--accent-subtle);
   color: inherit;
@@ -2033,7 +1670,10 @@ html, body {
   white-space: pre;
   overflow-x: auto;
 }
-[data-canvas-theme="dark"] .rich-text .rich-code-block { background: rgba(255, 255, 255, 0.07); }
+
+[data-canvas-theme="dark"] .rich-text .rich-code-block {
+  background: rgba(255, 255, 255, 0.07);
+}
 
 /* ------------------------------------------------------------------
    Data-block toolbar (search / sort / filter / AI fill / hide).
@@ -2050,6 +1690,7 @@ html, body {
   pointer-events: none;
   transition: opacity 160ms ease, transform 160ms ease;
 }
+
 .canvas-object:hover .data-toolbar,
 .canvas-object.selected .data-toolbar,
 .data-toolbar:focus-within,
@@ -2058,6 +1699,7 @@ html, body {
   transform: translateY(0);
   pointer-events: auto;
 }
+
 /* The bar occupies the same corner as the block's own type label ("TABLE",
    "CHART"). Rather than crowd them together or reflow the header, they SWAP:
    the label — which is decoration you've already read — fades out exactly as
@@ -2066,14 +1708,18 @@ html, body {
 .block-head-id {
   transition: opacity 160ms ease;
 }
+
 .has-data-toolbar:hover .block-head-id,
 .has-data-toolbar.is-open .block-head-id {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .data-toolbar,
-  .block-head-id { transition: none; }
+  .block-head-id {
+    transition: none;
+  }
 }
 
 /* The boot shell's indeterminate sweep (components/providers/BootScreen.tsx).
@@ -2081,14 +1727,24 @@ html, body {
    JavaScript involved — the whole point of that screen is that it exists
    before the app does. */
 @keyframes boot-sweep {
-  0%   { transform: translateX(-110%); }
-  100% { transform: translateX(360%); }
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(360%);
+  }
 }
+
 .boot-sweep {
   animation: boot-sweep 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .boot-sweep { animation: none; opacity: 0.5; }
+  .boot-sweep {
+    animation: none;
+    opacity: 0.5;
+  }
 }
 
 /* Ensure datetime-local calendar picker indicator icon is crisp & visible on all themes */
@@ -2099,10 +1755,12 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   opacity: 0.85;
   transition: opacity 0.15s ease, background-color 0.15s ease;
 }
+
 input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
   background-color: rgba(45, 42, 38, 0.08);
 }
+
 :where([data-canvas-theme="dark"], [data-canvas-theme="dark"] *) input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   filter: invert(0.9) hue-rotate(180deg);
 }
@@ -2169,11 +1827,23 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   border-radius: 0 3px 3px 0;
   background: var(--toast-accent);
 }
-.toast { position: relative; overflow: hidden; }
 
-.toast-success { --toast-accent: #4B9E6A; }
-.toast-error   { --toast-accent: #C4553D; }
-.toast-info    { --toast-accent: var(--accent); }
+.toast {
+  position: relative;
+  overflow: hidden;
+}
+
+.toast-success {
+  --toast-accent: #4B9E6A;
+}
+
+.toast-error {
+  --toast-accent: #C4553D;
+}
+
+.toast-info {
+  --toast-accent: var(--accent);
+}
 
 .toast-icon {
   flex: none;
@@ -2224,6 +1894,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   cursor: pointer;
   transition: background 140ms ease;
 }
+
 .toast-action:hover {
   background: color-mix(in srgb, var(--toast-accent) 20%, transparent);
 }
@@ -2243,6 +1914,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 0;
   transition: opacity 140ms ease, color 140ms ease, background 140ms ease;
 }
+
 /* The close button is revealed on hover OR on keyboard focus. Without the
    `:focus-within` half, a keyboard user tabbing to it would be moving focus to
    something invisible. */
@@ -2250,6 +1922,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
 .toast:focus-within .toast-close {
   opacity: 1;
 }
+
 .toast-close:hover {
   color: var(--text-primary);
   background: rgba(45, 42, 38, 0.07);
@@ -2262,11 +1935,13 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 20px 44px -18px rgba(0, 0, 0, 0.7);
 }
+
 :root[data-canvas-theme="dark"] .toast-close:hover {
   background: rgba(255, 255, 255, 0.09);
 }
 
 @media (max-width: 820px) {
+
   /* The phone toolbar sits lower and the trash bin is gone, so the notice
      column can come down with it and use the full width it is given. */
   .toaster {
@@ -2276,8 +1951,11 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .toast-action,
-  .toast-close { transition: none; }
+  .toast-close {
+    transition: none;
+  }
 }
 
 /* The shared-board skeleton (app/s/[token]/page.tsx).
@@ -2287,16 +1965,28 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
    route paints, it reads as a bright flashing rectangle. Here the cards breathe
    between two barely-there values instead. */
 @keyframes share-skeleton-breathe {
-  0%, 100% { opacity: 0.55; }
-  50%      { opacity: 1; }
+
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
+
 .share-skeleton-card {
   background: rgba(255, 253, 250, 0.05);
   border: 1px solid rgba(255, 253, 250, 0.07);
   animation: share-skeleton-breathe 1.9s ease-in-out infinite;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .share-skeleton-card { animation: none; opacity: 0.75; }
+  .share-skeleton-card {
+    animation: none;
+    opacity: 0.75;
+  }
 }
 
 /* ============================================
@@ -2330,46 +2020,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   outline: none;
 }
 
-/* ============================================
-   Hit area.
-
-   Canvas widgets are dense on purpose — a to-do checkbox draws at 20px
-   because a 44px one would tower over the line of text beside it. But a
-   20px checkbox is a 20px TARGET, and it is the single most-clicked
-   control in the app: on a trackpad it takes aim, and on a touchscreen it
-   is a coin toss between ticking the task, grabbing the drag handle two
-   pixels to its left, and putting the caret in the text.
-
-   The fix is the one every platform recommends — extend the target past
-   the paint, don't grow the paint. This pseudo-element is invisible and
-   inherits the button's pointer-events, so the control keeps its size and
-   gains the reach.
-
-   The inset is deliberately modest. These sit in rows next to each other,
-   and a target that swallows its neighbour's is not an improvement.
-   ============================================ */
-.hit-reach {
-  position: relative;
-}
-.hit-reach::after {
-  content: '';
-  position: absolute;
-  inset: -7px;
-  border-radius: inherit;
-}
-
-/* Touch has no hover to aim with and a finger is far blunter than a
-   cursor, so it gets the full reach the guidelines ask for. */
-@media (pointer: coarse) {
-  .hit-reach::after {
-    inset: -12px;
-  }
-}
-
 /* On the dark paper the warm accent alone is too low-contrast against a dark
    card, so the ring gets a light halo to separate it from whatever is behind. */
 :root[data-canvas-theme="dark"] :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
   outline-color: var(--accent-light);
   box-shadow: 0 0 0 4px rgba(232, 169, 123, 0.16);
 }
-

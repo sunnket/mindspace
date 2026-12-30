@@ -6,13 +6,16 @@ import { useAuthStore } from '@/store/authStore';
 import { useCanvasStore } from '@/store/canvasStore';
 import AuthModal from './AuthModal';
 import ProfileModal from './ProfileModal';
+import HomeThemePicker from './HomeThemePicker';
+import HomeThemeGrid from './HomeThemePicker/HomeThemeGrid';
 
 interface AuthButtonProps {
   hideGuest?: boolean;
   isInline?: boolean;
+  showHomeTheme?: boolean;
 }
 
-export default function AuthButton({ hideGuest = false, isInline = false }: AuthButtonProps) {
+export default function AuthButton({ hideGuest = false, isInline = false, showHomeTheme = false }: AuthButtonProps) {
   const { user, signOut, loading } = useAuthStore();
   const isDirty = useCanvasStore((s) => s.isDirty);
   const [modalOpen, setModalOpen] = useState(false);
@@ -103,11 +106,11 @@ export default function AuthButton({ hideGuest = false, isInline = false }: Auth
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.95 }}
                   transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-                  className="absolute right-0 mt-2.5 w-56 glass-panel border border-white/20 dark:border-white/10 p-2.5 shadow-xl rounded-xl z-50"
+                  className={`absolute right-0 mt-2.5 ${showHomeTheme ? 'w-64' : 'w-56'} glass-panel border border-white/20 dark:border-white/10 p-3 shadow-xl rounded-2xl z-50`}
                   style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
                 >
                   {/* Dropdown Header */}
-                  <div className="px-3 py-2 border-b border-black/5 mb-1.5 flex items-center gap-2">
+                  <div className="px-2.5 py-2 border-b border-[var(--border)] mb-2 flex items-center gap-2">
                     <div className="w-6.5 h-6.5 rounded-full overflow-hidden shrink-0 border border-black/10 bg-[var(--bg-primary)]">
                       {avatarUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -123,6 +126,12 @@ export default function AuthButton({ hideGuest = false, isInline = false }: Auth
                       <p className="text-xs font-normal truncate mt-0.5 text-[var(--text-primary)]" title={user.email}>{user.email}</p>
                     </div>
                   </div>
+
+                  {showHomeTheme && (
+                    <div className="px-1.5 pb-2.5 mb-2 border-b border-[var(--border)]">
+                      <HomeThemeGrid />
+                    </div>
+                  )}
 
                   {/* Dropdown Items */}
                   <button
@@ -183,6 +192,7 @@ export default function AuthButton({ hideGuest = false, isInline = false }: Auth
              `* { padding:0 }` reset, so they rendered as cramped, nearly-flat
              pills — padding is inline here for that reason, not style. */
           <div className="flex items-center gap-2.5">
+            {showHomeTheme && <HomeThemePicker />}
             <button
               onClick={() => handleOpenAuth('signin')}
               style={{ padding: '8px 18px' }}

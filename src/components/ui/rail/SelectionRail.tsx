@@ -12,6 +12,7 @@ import { toast } from '@/store/toastStore';
 import RailShell, { type RailAction } from './RailShell';
 import ShapePicker from './ShapePicker';
 import TextPathPanel from './TextPathPanel';
+import CardPatternRailGroup from './CardPatternRailGroup';
 import { readTextPath, type PathAlign } from '@/lib/textPath';
 import {
   Icon, Group, Field, OptBtn, RowBtn, Swatch, Slider, ColorRows, SearchBox,
@@ -660,6 +661,14 @@ export default function SelectionRail({
 
       {/* ============ THEN HOW IT LOOKS ============ */}
       {colourGroup}
+
+      {obj && (t === 'card' || t === 'sticky') && !S.isKnowledgeCard && !S.isTodo && !S.isCode && !S.isMermaid && !S.isChart && !S.isRoadmap && !S.isTable && !S.isTimeline && (
+        <CardPatternRailGroup
+          rawPattern={S.cardPattern}
+          rawTint={S.cardTint}
+          onPatch={(kv) => patch(kv)}
+        />
+      )}
 
       {/* SKETCH — hand-drawn character, below the colour it's applied to. */}
       {t === 'shape' && (
