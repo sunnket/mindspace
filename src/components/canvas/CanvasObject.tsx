@@ -45,7 +45,8 @@ import { PIN_COLORS, pinShade, DEFAULT_PIN_COLOR } from '@/lib/brainstorm';
 import LibraryShape, { isLibraryShape } from './LibraryShape';
 import BlockTimestamp from './BlockTimestamp';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
-import { isCardPatternId, isCardTintId } from '@/lib/cardPatterns';
+import { getCardTintMeta, normalizePatternId, normalizeTintId } from '@/lib/cardPatterns';
+import { isDarkColor } from '@/lib/canvasTheme';
 
 /* ------------------------------------------------------------------
    Three block types drag in a syntax-highlighter or a diagram engine, and
@@ -3142,8 +3143,17 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
         const stickyInk = /^#/.test(stickyBg)
           ? ensureReadableInk(obj.style?.textColor as string | undefined, stickyBg)
           : readableInk(STICKY_DEFAULT_COLOR);
-        const stickyPattern = isCardPatternId(obj.style?.cardPattern) ? obj.style.cardPattern : 'none';
-        const stickyTint = isCardTintId(obj.style?.cardTint) ? obj.style.cardTint : 'theme';
+        const stickyPattern = normalizePatternId(obj.style?.cardPattern);
+        const stickyTint = normalizeTintId(obj.style?.cardTint);
+        const isDarkBoard = canvasBackground.dark ?? isDarkColor(paperColor(canvasBackground));
+        const tintMeta = getCardTintMeta(stickyTint);
+        const effectiveStickyBg =
+          stickyTint !== 'theme'
+            ? (isDarkBoard ? tintMeta.darkHex : tintMeta.lightHex)
+            : stickyBg;
+        const resolvedStickyInk = /^#/.test(effectiveStickyBg)
+          ? ensureReadableInk(obj.style?.textColor as string | undefined, effectiveStickyBg)
+          : stickyInk;
         return (
           <div
             className="sticky-note relative overflow-hidden"
@@ -3151,7 +3161,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
               background: (obj.style?.color as string) || 'var(--sticky-yellow)',
               width: '100%',
               height: '100%',
-              color: stickyInk,
+              color: resolvedStickyInk,
               // Nobody sticks a note on square. Derived from the id so a note
               // leans the same way for as long as it exists — a random tilt
               // would reshuffle the whole board on every render.
@@ -3176,7 +3186,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                   width: '100%',
                   height: '100%',
                   padding: '12px',
-                  color: stickyInk,
+                  color: resolvedStickyInk,
                 }}
               />
             ) : (
@@ -3190,7 +3200,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   padding: '12px',
-                  color: stickyInk,
+                  color: resolvedStickyInk,
                 }}
               >
                 <AnimatedText content={obj.content || ''} anim={obj.style?.textAnim}>
@@ -3447,8 +3457,8 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused, stackSlot = 
           );
         }
         {
-          const notePattern = isCardPatternId(obj.style?.cardPattern) ? obj.style.cardPattern : 'none';
-          const noteTint = isCardTintId(obj.style?.cardTint) ? obj.style.cardTint : 'theme';
+          const notePattern = normalizePatternId(obj.style?.cardPattern);
+          const noteTint = normalizeTintId(obj.style?.cardTint);
           return (
             <div className="floating-card animate-fade-in relative overflow-hidden" style={{ width: '100%', height: '100%', padding: '16px 18px' }}>
               <CardPatternLayer pattern={notePattern} tint={noteTint} variant="note" />
