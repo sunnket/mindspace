@@ -29,6 +29,40 @@ export interface AuthErrorLike {
   status?: number;
 }
 
+export interface AuthHashFeedback {
+  isRecovery: boolean;
+  errorMessage?: string;
+}
+
+/**
+ * Reads Supabase auth redirect fragments (`#type=recovery`, `#error=...`)
+ * before they are cleared so expired links and recovery flows open cleanly.
+ */
+export function parseAuthHashFeedback(): AuthHashFeedback {
+  if (typeof window === 'undefined') return { isRecovery: false };
+  const rawHash = window.location.hash.replace(/^#/, '');
+  if (!rawHash) return { isRecovery: false };
+
+  const params = new URLSearchParams(rawHash);
+  const type = params.get('type');
+  const error = params.get('error');
+  const errorCode = params.get('error_code');
+  const description = params.get('error_description');
+
+  if (error || errorCode) {
+    const isExpired =
+      errorCode === 'otp_expired' || /expired|invalid/i.test(description ?? '');
+    return {
+      isRecovery: false,
+      errorMessage: isExpired
+        ? 'That email link has expired or was already used. Request a fresh link below.'
+        : description || 'Could not verify that email link. Please try again.',
+    };
+  }
+
+  return { isRecovery: type === 'recovery' || rawHash.includes('type=recovery') };
+}
+
 export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
 }

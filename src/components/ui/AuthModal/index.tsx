@@ -67,7 +67,7 @@ function getSubmitLabel(mode: AuthModalMode, unlocked: boolean): string {
   }
 }
 
-function AuthModal({ isOpen, onClose, initialMode = 'signin' }: AuthModalProps) {
+function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -116,10 +116,16 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin' }: AuthModalProps) 
       setUnlocked(false);
       setReqName('');
       setReqReason('');
-      setErrorState(isSupabaseConfigured ? null : parseAuthError(null, { isConfigured: false }));
+      setErrorState(
+        !isSupabaseConfigured
+          ? parseAuthError(null, { isConfigured: false })
+          : initialError
+            ? { kind: 'unknown', message: initialError }
+            : null
+      );
     }, 0);
     return () => window.clearTimeout(id);
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, initialError]);
 
   useEffect(() => {
     if (!isOpen) return;
