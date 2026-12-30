@@ -5,8 +5,8 @@ import React from 'react';
 function ClockIcon() {
   return (
     <svg
-      width="9"
-      height="9"
+      width="10"
+      height="10"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
