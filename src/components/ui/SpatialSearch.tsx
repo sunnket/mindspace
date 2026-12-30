@@ -1,92 +1,64 @@
 'use client';
 
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCanvasStore } from '@/store/canvasStore';
+import type { CanvasObjectData } from '@/lib/db';
+
+const EMPTY_OBJECTS: CanvasObjectData[] = [];
 
 export default function SpatialSearch() {
   const searchOpen = useCanvasStore((s) => s.searchOpen);
   const setSearchOpen = useCanvasStore((s) => s.setSearchOpen);
   const searchQuery = useCanvasStore((s) => s.searchQuery);
   const setSearchQuery = useCanvasStore((s) => s.setSearchQuery);
-  const objects = useCanvasStore((s) => s.objects);
-  const setCamera = useCanvasStore((s) => s.setCamera);
-  const camera = useCanvasStore((s) => s.camera);
+  const objects = useCanvasStore((s) => (s.searchOpen ? s.objects : EMPTY_OBJECTS));
   const setSelectedId = useCanvasStore((s) => s.setSelectedId);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const [results, setResults] = useState<typeof objects>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      setSearchQuery('');
-      setResults([]);
-      setSelectedIndex(0);
-    }
-  }, [searchOpen, setSearchQuery]);
+    if (!searchOpen) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    return () => {
+      window.clearTimeout(timer);
+      useCanvasStore.getState().setSearchQuery('');
+    };
+  }, [searchOpen]);
 
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setResults([]);
-      return;
-    }
-    const q = searchQuery.toLowerCase();
-    const matched = objects.filter(
+  const results = useMemo(() => {
+    if (!searchOpen) return EMPTY_OBJECTS;
+    const trimmed = searchQuery.trim().toLowerCase();
+    if (!trimmed) return EMPTY_OBJECTS;
+    return objects.filter(
       (obj) =>
-        obj.content?.toLowerCase().includes(q) ||
-        obj.type.toLowerCase().includes(q)
+        obj.content?.toLowerCase().includes(trimmed) ||
+        obj.type.toLowerCase().includes(trimmed)
     );
-    setResults(matched);
-    setSelectedIndex(0);
-  }, [searchQuery, objects]);
+  }, [searchOpen, searchQuery, objects]);
+
+  const activeIndex = Math.min(selectedIndex, Math.max(0, results.length - 1));
 
   const flyToObject = useCallback(
-    (obj: (typeof objects)[0]) => {
-      const viewportW = window.innerWidth;
-      const viewportH = window.innerHeight;
+    (obj: CanvasObjectData) => {
       const targetZoom = 1;
+      const targetX = window.innerWidth / 2 - (obj.x + obj.width / 2) * targetZoom;
+      const targetY = window.innerHeight / 2 - (obj.y + obj.height / 2) * targetZoom;
 
-      const targetX = viewportW / 2 - (obj.x + obj.width / 2) * targetZoom;
-      const targetY = viewportH / 2 - (obj.y + obj.height / 2) * targetZoom;
-
-      // Animate camera
-      const startX = camera.x;
-      const startY = camera.y;
-      const startZoom = camera.zoom;
-      const duration = 600;
-      const startTime = performance.now();
-
-      const animate = (now: number) => {
-        const elapsed = now - startTime;
-        const t = Math.min(elapsed / duration, 1);
-        const ease = 1 - Math.pow(1 - t, 4); // ease out quart
-
-        setCamera({
-          x: startX + (targetX - startX) * ease,
-          y: startY + (targetY - startY) * ease,
-          zoom: startZoom + (targetZoom - startZoom) * ease,
-        });
-
-        if (t < 1) {
-          requestAnimationFrame(animate);
-        } else {
-          setSelectedId(obj.id);
-          // Add pulse effect
-          const el = document.querySelector(`[data-object-id="${obj.id}"]`);
-          if (el) {
-            el.classList.add('result-pulse');
-            setTimeout(() => el.classList.remove('result-pulse'), 4500);
-          }
-        }
-      };
-
-      requestAnimationFrame(animate);
+      useCanvasStore.getState().animateCamera({ x: targetX, y: targetY, zoom: targetZoom }, 560);
+      setSelectedId(obj.id);
       setSearchOpen(false);
+
+      window.setTimeout(() => {
+        const el = document.querySelector(`[data-object-id="${obj.id}"]`);
+        if (el) {
+          el.classList.add('result-pulse');
+          window.setTimeout(() => el.classList.remove('result-pulse'), 4500);
+        }
+      }, 600);
     },
-    [camera, setCamera, setSelectedId, setSearchOpen]
+    [setSelectedId, setSearchOpen]
   );
 
   const handleKeyDown = useCallback(
@@ -95,15 +67,15 @@ export default function SpatialSearch() {
         setSearchOpen(false);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setSelectedIndex((i) => Math.min(i + 1, results.length - 1));
+        setSelectedIndex((i) => Math.min(i + 1, Math.max(0, results.length - 1)));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === 'Enter' && results[selectedIndex]) {
-        flyToObject(results[selectedIndex]);
+      } else if (e.key === 'Enter' && results[activeIndex]) {
+        flyToObject(results[activeIndex]);
       }
     },
-    [results, selectedIndex, flyToObject, setSearchOpen]
+    [results, activeIndex, flyToObject, setSearchOpen]
   );
 
   return (
@@ -114,18 +86,17 @@ export default function SpatialSearch() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.2 }}
           onClick={() => setSearchOpen(false)}
         >
           <motion.div
             initial={{ y: -20, opacity: 0, scale: 0.97 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: -20, opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             className="w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Search input */}
             <div className="tool-panel overflow-hidden">
               <div className="flex items-center gap-3 px-5 py-4">
                 <span className="text-[var(--text-muted)] text-lg">⌕</span>
@@ -133,7 +104,10 @@ export default function SpatialSearch() {
                   ref={inputRef}
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSelectedIndex(0);
+                  }}
                   onKeyDown={handleKeyDown}
                   placeholder="Search your mind space..."
                   className="flex-1 bg-transparent outline-none text-[var(--text-primary)] text-base placeholder:text-[var(--text-muted)] font-light"
@@ -143,18 +117,16 @@ export default function SpatialSearch() {
                 </kbd>
               </div>
 
-              {/* Results */}
               {results.length > 0 && (
                 <div className="border-t border-[var(--border)] max-h-60 overflow-y-auto">
                   {results.map((result, i) => (
-                    <motion.button
+                    <button
                       key={result.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
+                      type="button"
                       onClick={() => flyToObject(result)}
-                      className={`w-full text-left px-5 py-3 flex items-center gap-3 transition-colors ${
-                        i === selectedIndex
+                      onMouseEnter={() => setSelectedIndex(i)}
+                      className={`w-full text-left px-5 py-3 flex items-center gap-3 transition-colors cursor-pointer ${
+                        i === activeIndex
                           ? 'bg-[var(--accent-subtle)]'
                           : 'hover:bg-[var(--bg-secondary)]'
                       }`}
@@ -163,25 +135,25 @@ export default function SpatialSearch() {
                         {result.type === 'heading'
                           ? 'H'
                           : result.type === 'text'
-                          ? 'T'
-                          : result.type === 'sticky'
-                          ? '◻'
-                          : result.type === 'card'
-                          ? '▭'
-                          : '◎'}
+                            ? 'T'
+                            : result.type === 'sticky'
+                              ? '◻'
+                              : result.type === 'card'
+                                ? '▭'
+                                : '◎'}
                       </span>
                       <span className="text-sm text-[var(--text-primary)] truncate flex-1">
                         {result.content || `Untitled ${result.type}`}
                       </span>
                       <span className="text-[10px] text-[var(--text-muted)]">↵ fly to</span>
-                    </motion.button>
+                    </button>
                   ))}
                 </div>
               )}
 
               {searchQuery && results.length === 0 && (
                 <div className="border-t border-[var(--border)] px-5 py-6 text-center text-sm text-[var(--text-muted)]">
-                  No thoughts found for "{searchQuery}"
+                  No thoughts found for &ldquo;{searchQuery}&rdquo;
                 </div>
               )}
             </div>

@@ -12,6 +12,8 @@ import { collectDropEntries, hasDirectoryEntry, ingestDroppedFolder } from '@/li
 import { applyCanvasTheme, resetCanvasTheme, DEFAULT_BACKGROUND } from '@/lib/canvasTheme';
 import { IMAGE_SHAPE_CLIP, imageClipId } from '@/lib/imageShapes';
 import { attachTouchCanvas } from '@/lib/touchCanvas';
+import { stackSlots } from '@/lib/stacks';
+import { intersectMarquee } from '@/lib/batchLayout';
 import {
   saveObjects,
   saveStrokes,
@@ -33,6 +35,8 @@ import PathDrawLayer from './PathDrawLayer';
 import ConnectionsLayer from './ConnectionsLayer';
 import ConnectorPanel from '@/components/ui/ConnectorPanel';
 import FloatingToolbar from '@/components/ui/FloatingToolbar';
+import BatchSelectionBar from '@/components/ui/BatchSelectionBar';
+import CanvasDictionary from '@/components/canvas/CanvasDictionary';
 import SpatialSearch from '@/components/ui/SpatialSearch';
 import CommandPalette from '@/components/ui/CommandPalette';
 import PlusMenu from '@/components/ui/PlusMenu';
@@ -219,6 +223,9 @@ export default function InfiniteCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const isPanningRef = useRef(false);
   const panStartRef = useRef({ x: 0, y: 0, camX: 0, camY: 0 });
+  const marqueeStartRef = useRef<{ screenX: number; screenY: number; worldX: number; worldY: number } | null>(null);
+  const lastMarqueeIdsRef = useRef<string>('');
+  const [marqueeBox, setMarqueeBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   /* Mirrors `loaded` for the unmount-save cleanup, which must read it at
      teardown time rather than close over whatever it was at mount. */
@@ -257,6 +264,7 @@ export default function InfiniteCanvas() {
   const previousMode = useCanvasStore((s) => s.previousMode);
   const setPreviousMode = useCanvasStore((s) => s.setPreviousMode);
   const selectedId = useCanvasStore((s) => s.selectedId);
+  const selectedIds = useCanvasStore((s) => s.selectedIds);
   const setSelectedId = useCanvasStore((s) => s.setSelectedId);
   const focusedId = useCanvasStore((s) => s.focusedId);
   const spreadStackId = useCanvasStore((s) => s.spreadStackId);
@@ -963,6 +971,10 @@ export default function InfiniteCanvas() {
        abandoned, and no mouseup follows it. */
     const end = () => {
       isPanningRef.current = false;
+      if (marqueeStartRef.current) {
+        marqueeStartRef.current = null;
+        setMarqueeBox(null);
+      }
       // Any block gesture still believing it's live ends here too.
       endActiveDrag();
     };
@@ -1000,6 +1012,23 @@ export default function InfiniteCanvas() {
           camX: midCam.x,
           camY: midCam.y,
         };
+        e.preventDefault();
+        return;
+      }
+
+      // Shift+drag on empty canvas draws a marquee box to multi-select blocks.
+      if (e.shiftKey && mode === 'select' && e.button === 0) {
+        const liveCam = useCanvasStore.getState().camera;
+        const world = screenToCanvas(e.clientX, e.clientY, liveCam);
+        marqueeStartRef.current = {
+          screenX: e.clientX,
+          screenY: e.clientY,
+          worldX: world.x,
+          worldY: world.y,
+        };
+        lastMarqueeIdsRef.current = '';
+        setMarqueeBox({ left: e.clientX, top: e.clientY, width: 0, height: 0 });
+        setEditingId(null);
         e.preventDefault();
         return;
       }
@@ -1087,6 +1116,35 @@ export default function InfiniteCanvas() {
          think we remember. Checking it makes a stale press impossible to act
          on. `dragState.objectDrag` is the matching guard from the other side:
          a block drag and a viewport pan must never run together. */
+      if (marqueeStartRef.current) {
+        if (e.buttons === 0) {
+          marqueeStartRef.current = null;
+          setMarqueeBox(null);
+          return;
+        }
+        const start = marqueeStartRef.current;
+        setMarqueeBox({
+          left: Math.min(start.screenX, e.clientX),
+          top: Math.min(start.screenY, e.clientY),
+          width: Math.abs(e.clientX - start.screenX),
+          height: Math.abs(e.clientY - start.screenY),
+        });
+        const currWorld = screenToCanvas(e.clientX, e.clientY, liveCamera);
+        const worldRect = {
+          x: Math.min(start.worldX, currWorld.x),
+          y: Math.min(start.worldY, currWorld.y),
+          width: Math.abs(currWorld.x - start.worldX),
+          height: Math.abs(currWorld.y - start.worldY),
+        };
+        const hitIds = intersectMarquee(useCanvasStore.getState().objects, worldRect);
+        const sig = hitIds.join(',');
+        if (sig !== lastMarqueeIdsRef.current) {
+          lastMarqueeIdsRef.current = sig;
+          useCanvasStore.getState().setSelectedIds(hitIds);
+        }
+        return;
+      }
+
       if (e.buttons === 0) isPanningRef.current = false;
       if (dragState.objectDrag) return;
 
@@ -1214,6 +1272,11 @@ export default function InfiniteCanvas() {
 
   const handleMouseUp = useCallback(
     (e: React.MouseEvent) => {
+      if (marqueeStartRef.current) {
+        marqueeStartRef.current = null;
+        setMarqueeBox(null);
+        return;
+      }
       if (isPanningRef.current) {
         isPanningRef.current = false;
         
@@ -1574,6 +1637,17 @@ export default function InfiniteCanvas() {
         return;
       }
 
+      // Ctrl/Cmd+A = select all visible non-frame objects on bare canvas
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        const selectable = useCanvasStore
+          .getState()
+          .objects.filter((o) => !o.style?.isMinimized && o.type !== 'frame')
+          .map((o) => o.id);
+        useCanvasStore.getState().setSelectedIds(selectable);
+        return;
+      }
+
       // Escape = gather an open pile / exit focus mode / deselect
       if (e.key === 'Escape') {
         // Innermost thing first: a spread pile is the most recent thing you
@@ -1585,7 +1659,7 @@ export default function InfiniteCanvas() {
         } else if (canvasStack.length > 0) {
           popCanvas();
         } else {
-          setSelectedId(null);
+          useCanvasStore.getState().clearSelection();
           setEditingId(null);
         }
         return;
@@ -1597,6 +1671,28 @@ export default function InfiniteCanvas() {
         const connId = useCanvasStore.getState().selectedConnectionId;
         if (connId) {
           useCanvasStore.getState().removeConnection(connId);
+          return;
+        }
+        const liveSelectedIds = useCanvasStore.getState().selectedIds;
+        if (liveSelectedIds.length > 1) {
+          const idSet = new Set(liveSelectedIds);
+          const toDelete = objects.filter((o) => idSet.has(o.id));
+          toDelete.forEach((obj) => {
+            const relatedConns = connections.filter((c) => c.fromId === obj.id || c.toId === obj.id);
+            addToTrash({
+              id: obj.id,
+              label: (obj.content || obj.type || 'Card').slice(0, 24),
+              color: obj.style?.color as string | undefined,
+              originX: window.innerWidth / 2,
+              originY: window.innerHeight / 2,
+              objectData: obj,
+              connectionsData: relatedConns,
+            });
+          });
+          useCanvasStore.getState().deleteSelected();
+          liveSelectedIds.forEach((id) => {
+            void dbDeleteObject(id);
+          });
           return;
         }
         if (selectedId) {
@@ -1872,6 +1968,12 @@ export default function InfiniteCanvas() {
     return () => window.removeEventListener('paste', handlePaste);
   }, [addObject]);
 
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const stackSlotMap = useMemo(
+    () => stackSlots(objects, spreadStackId),
+    [objects, spreadStackId]
+  );
+
   // Viewport culling: only mount objects that intersect the visible area (plus a
   // margin). Without this, a large stored canvas mounts every card at once and can
   // lock up the browser on load.
@@ -1893,6 +1995,7 @@ export default function InfiniteCanvas() {
     return deduped.filter(
       (o) =>
         o.id === selectedId ||
+        selectedIdSet.has(o.id) ||
         o.id === editingId ||
         o.id === focusedId ||
         /* An open pile blooms outward from a single shared x/y, so its far
@@ -1904,7 +2007,7 @@ export default function InfiniteCanvas() {
     );
     // `cullKey` (not `camera`) on purpose — see the note above it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [objects, cullKey, selectedId, editingId, focusedId, spreadStackId]);
+  }, [objects, cullKey, selectedId, selectedIdSet, editingId, focusedId, spreadStackId]);
 
   /* Leaving brainstorm mode drops any half-tied thread, so re-entering later
      never starts you mid-connection against a pin you've forgotten about. */
@@ -1996,8 +2099,9 @@ export default function InfiniteCanvas() {
               >
                 <CanvasObject
                   obj={obj}
-                  isSelected={selectedId === obj.id}
+                  isSelected={selectedId === obj.id || selectedIdSet.has(obj.id)}
                   isFocused={focusedId === obj.id}
+                  stackSlot={stackSlotMap.get(obj.id) ?? null}
                 />
               </BlockErrorBoundary>
             </div>
@@ -2014,6 +2118,22 @@ export default function InfiniteCanvas() {
             tool is up, so putting the tool down throws away a half-drawn line
             by unmounting rather than by remembering to clear it. */}
         {mode === 'textpath' && <PathDrawLayer />}
+
+        {/* Shift+drag multi-select marquee overlay */}
+        {marqueeBox && (marqueeBox.width > 3 || marqueeBox.height > 3) && (
+          <div
+            aria-hidden="true"
+            className="fixed z-[95] pointer-events-none rounded-[10px] border-[1.5px] border-[var(--accent)]"
+            style={{
+              left: marqueeBox.left,
+              top: marqueeBox.top,
+              width: marqueeBox.width,
+              height: marqueeBox.height,
+              background: 'rgba(var(--accent-rgb), 0.12)',
+              boxShadow: '0 0 0 1px rgba(var(--accent-rgb), 0.2)',
+            }}
+          />
+        )}
 
         {/* Focus mode overlay */}
         <AnimatePresence>
@@ -2489,6 +2609,8 @@ export default function InfiniteCanvas() {
           the exact position and z-index it had. */}
       <div className="canvas-chrome">
         <FloatingToolbar />
+        <BatchSelectionBar />
+        <CanvasDictionary />
         <SpatialSearch />
         <SingularitySearch />
         <CommandPalette />

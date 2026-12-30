@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCanvasStore } from '@/store/canvasStore';
 import { useChatStore, useChatUnreadTotal } from '@/store/chatStore';
@@ -10,6 +10,7 @@ import { ingestFile } from '@/lib/fileIngest';
 import { createRepoBlock, ingestFolderPickerIntoBlock } from '@/lib/repoIngest';
 import { newTimeline } from '@/lib/timeline';
 import { newRoadmapColumns, newRoadmapRows } from '@/lib/dataTools';
+import { newKnowledgeCard } from '@/lib/knowledgeCards';
 import { pendingCameraStart } from '@/components/canvas/MirrorBlock';
 import { useIsPhone } from '@/lib/responsive';
 
@@ -57,7 +58,6 @@ export default function PlusMenu() {
   const plusMenuPos = useCanvasStore((s) => s.plusMenuPos);
   const setPlusMenuPos = useCanvasStore((s) => s.setPlusMenuPos);
   const addObject = useCanvasStore((s) => s.addObject);
-  const camera = useCanvasStore((s) => s.camera);
   /* Messages moved OUT of the toolbar (the agent took that slot) and in here.
      The unread count comes along — a DM you haven't read has to be visible
      somewhere, and a menu row that quietly says "2 unread" is that somewhere. */
@@ -91,30 +91,26 @@ export default function PlusMenu() {
   // Fresh open → clear the search and put the caret in it: you can type a
   // block's name straight away and hit Enter, command-palette style.
   useEffect(() => {
-    if (plusMenuPos) {
+    if (!plusMenuPos) return;
+    const t = setTimeout(() => {
       setQuery('');
       setActiveIdx(0);
-      /* …but NOT on a phone. Focusing a field there raises the keyboard, and
-         the keyboard is half the screen — so the menu you just opened to browse
-         would arrive with two rows visible and the rest behind the keys. On a
-         desktop the caret costs nothing and saves a click; here it costs the
-         whole panel. Tapping the field still searches, for anyone who wants to. */
-      if (isPhone) return;
-      // after the entry animation has mounted the input
-      const t = setTimeout(() => searchRef.current?.focus(), 30);
-      return () => clearTimeout(t);
-    }
+      if (!isPhone) searchRef.current?.focus();
+    }, 30);
+    return () => clearTimeout(t);
   }, [plusMenuPos, isPhone]);
 
   if (!plusMenuPos) return null;
 
-  // Determine where to spawn the object. If from toolbar, spawn in center.
+  // Determine where to spawn the object. Read camera live so PlusMenu never
+  // subscribes to 60Hz pan/zoom updates while closed.
+  const liveCamera = useCanvasStore.getState().camera;
   const canvasPos = plusMenuPos.isToolbar
     ? {
-        x: (-camera.x + window.innerWidth / 2) / camera.zoom,
-        y: (-camera.y + window.innerHeight / 2) / camera.zoom - 100, // Slightly above center
+        x: (-liveCamera.x + window.innerWidth / 2) / liveCamera.zoom,
+        y: (-liveCamera.y + window.innerHeight / 2) / liveCamera.zoom - 100, // Slightly above center
       }
-    : screenToCanvas(plusMenuPos.x, plusMenuPos.y, camera);
+    : screenToCanvas(plusMenuPos.x, plusMenuPos.y, liveCamera);
 
   /** Drop the block in and put the caret in it — you came here to write. */
   const spawnEditable = (partial: Parameters<typeof addObject>[0]) => {
@@ -654,6 +650,52 @@ export default function PlusMenu() {
             : 'Direct messages with your people',
           keywords: 'chat dm message people talk inbox conversation',
           action: () => openChat(),
+        },
+      ],
+    },
+    {
+      title: 'Live Knowledge',
+      tint: '#7C5CD6',
+      items: [
+        {
+          icon: (<MenuIcon><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><line x1="9" y1="8" x2="16" y2="8" /><line x1="9" y1="12" x2="14" y2="12" /></MenuIcon>),
+          label: 'Research Paper',
+          desc: 'arXiv & Crossref abstract + PDF',
+          keywords: 'paper arxiv research academic doi citation journal',
+          action: () => {
+            const created = addObject(newKnowledgeCard('paper', canvasPos.x, canvasPos.y));
+            useCanvasStore.getState().setSelectedId(created.id);
+          },
+        },
+        {
+          icon: (<MenuIcon><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></MenuIcon>),
+          label: 'Book Reading Card',
+          desc: 'Cover, author & page progress',
+          keywords: 'book reading library openlibrary author tracker',
+          action: () => {
+            const created = addObject(newKnowledgeCard('book', canvasPos.x, canvasPos.y));
+            useCanvasStore.getState().setSelectedId(created.id);
+          },
+        },
+        {
+          icon: (<MenuIcon><polyline points="3 17 9 11 13 15 21 7" /><polyline points="15 7 21 7 21 13" /></MenuIcon>),
+          label: 'Live FX / Crypto Ticker',
+          desc: 'Live price + 7-day sparkline',
+          keywords: 'ticker fx currency crypto usd inr eur btc eth sparkline',
+          action: () => {
+            const created = addObject(newKnowledgeCard('ticker', canvasPos.x, canvasPos.y));
+            useCanvasStore.getState().setSelectedId(created.id);
+          },
+        },
+        {
+          icon: (<MenuIcon><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></MenuIcon>),
+          label: 'npm / PyPI Package',
+          desc: 'Version, downloads & copy install',
+          keywords: 'npm pypi package python javascript library install',
+          action: () => {
+            const created = addObject(newKnowledgeCard('package', canvasPos.x, canvasPos.y));
+            useCanvasStore.getState().setSelectedId(created.id);
+          },
         },
       ],
     },

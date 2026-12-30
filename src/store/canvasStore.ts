@@ -2,6 +2,14 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { CanvasObjectData, DrawingStroke, ConnectionData, Scene, CommentThread, SkyState } from '@/lib/db';
 import { isContentEditUpdate } from '@/lib/blockTimestamps';
+import {
+  computeAlignmentMoves,
+  computeDistributeMoves,
+  computeSelectionBounds,
+  computeTidyGridMoves,
+  type AlignAxis,
+  type DistributeDirection,
+} from '@/lib/batchLayout';
 import type { CanvasOp } from '@/lib/collab/types';
 import { CanvasBackground, DEFAULT_BACKGROUND } from '@/lib/canvasTheme';
 import type { RelaxEffectId } from '@/lib/relaxEffects';
@@ -255,9 +263,19 @@ interface CanvasStore {
     connections: ConnectionData[]
   ) => void;
   
-  // Selection
+  // Selection (single + multi-select marquee / Shift+click)
   selectedId: string | null;
+  selectedIds: string[];
   setSelectedId: (id: string | null) => void;
+  setSelectedIds: (ids: string[]) => void;
+  toggleSelectedId: (id: string) => void;
+  clearSelection: () => void;
+  alignSelected: (axis: AlignAxis) => void;
+  distributeSelected: (direction: DistributeDirection) => void;
+  tidySelectedGrid: () => void;
+  wrapSelectedInFrame: () => void;
+  duplicateSelected: () => void;
+  deleteSelected: () => void;
 
   /* Stacks — piles you make by dropping a note onto another note.
      `spreadStackId` is the one pile currently bloomed open. It is VIEW state,
@@ -1005,6 +1023,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set((state) => ({
       objects: state.objects.filter((o) => o.id !== id),
       selectedId: state.selectedId === id ? null : state.selectedId,
+      selectedIds: state.selectedIds.filter((sid) => sid !== id),
       connections: state.connections.filter(c => c.fromId !== id && c.toId !== id),
       isDirty: true,
       undoStack: obj ? [...state.undoStack, { type: 'delete', objectId: id, objectData: obj }] : state.undoStack,
@@ -1060,6 +1079,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       strokes: s.strokes.filter((st) => !strokeIds.has(st.id)),
       connections: s.connections.filter((c) => !connIds.has(c.id)),
       selectedId: s.selectedId && objIds.has(s.selectedId) ? null : s.selectedId,
+      selectedIds: s.selectedIds.filter((sid) => !objIds.has(sid)),
       editingId: s.editingId && objIds.has(s.editingId) ? null : s.editingId,
       focusedId: s.focusedId && objIds.has(s.focusedId) ? null : s.focusedId,
       isDirty: true,
@@ -1422,8 +1442,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   // Selection
   selectedId: null,
+  selectedIds: [],
   setSelectedId: (id) => {
-    // Clean up empty objects, except the one that is being newly selected, currently edited, or was just selected/edited
     const state = get();
     const currentEditingId = state.editingId;
     const currentSelectedId = state.selectedId;
@@ -1433,20 +1453,103 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     });
 
     blankObjects.forEach(o => state.removeObject(o.id));
-    /* Selecting a block lets go of any selected connector. Two things selected
-       at once means two option panels claiming the screen, and a Delete key
-       with no obvious target. */
-    set(id ? { selectedId: id, selectedConnectionId: null } : { selectedId: id });
+    set(
+      id
+        ? { selectedId: id, selectedIds: [id], selectedConnectionId: null }
+        : { selectedId: null, selectedIds: [] }
+    );
 
-    /* …and it ends the edit that was running somewhere ELSE. A caret used to
-       stay live in the block you'd just left, which meant an empty block you
-       clicked away from was never "abandoned" — nothing ended its edit, so the
-       blank cleanup that runs when editing stops never ran, and it sat there
-       forever showing its placeholder. (It only ever disappeared because of an
-       eight-second timer, which took real blocks with it.) Order matters: the
-       creation paths all select first and open the caret second, so this
-       cannot close a caret that is about to be opened. */
     if (currentEditingId && currentEditingId !== id) set({ editingId: null });
+  },
+  setSelectedIds: (ids) => {
+    const unique = Array.from(new Set(ids));
+    set({
+      selectedIds: unique,
+      selectedId: unique.length === 1 ? unique[0] : null,
+      selectedConnectionId: unique.length > 0 ? null : get().selectedConnectionId,
+      editingId: null,
+    });
+  },
+  toggleSelectedId: (id) => {
+    const current = get().selectedIds;
+    const next = current.includes(id)
+      ? current.filter((x) => x !== id)
+      : [...current, id];
+    get().setSelectedIds(next);
+  },
+  clearSelection: () => set({ selectedId: null, selectedIds: [] }),
+  alignSelected: (axis) => {
+    const state = get();
+    const selected = state.objects.filter((o) => state.selectedIds.includes(o.id));
+    const moves = computeAlignmentMoves(selected, axis);
+    if (moves.length > 0) state.translateObjects(moves);
+  },
+  distributeSelected: (direction) => {
+    const state = get();
+    const selected = state.objects.filter((o) => state.selectedIds.includes(o.id));
+    const moves = computeDistributeMoves(selected, direction);
+    if (moves.length > 0) state.translateObjects(moves);
+  },
+  tidySelectedGrid: () => {
+    const state = get();
+    const selected = state.objects.filter((o) => state.selectedIds.includes(o.id));
+    const moves = computeTidyGridMoves(selected);
+    if (moves.length > 0) state.translateObjects(moves);
+  },
+  wrapSelectedInFrame: () => {
+    const state = get();
+    const selected = state.objects.filter((o) => state.selectedIds.includes(o.id) && o.type !== 'frame');
+    const bounds = computeSelectionBounds(selected, 36);
+    if (!bounds) return;
+    const frame = state.addObject({
+      type: 'frame',
+      x: bounds.x,
+      y: bounds.y - 16,
+      width: bounds.width,
+      height: bounds.height + 16,
+      content: 'Group',
+      zIndex: 0,
+      style: { frameKind: 'normal', frameColor: state.frameDraftColor },
+    });
+    state.setSelectedId(frame.id);
+  },
+  duplicateSelected: () => {
+    const state = get();
+    const ids = [...state.selectedIds];
+    if (ids.length === 0) return;
+    const createdIds: string[] = [];
+    for (const id of ids) {
+      const clone = get().duplicateObject(id);
+      if (clone) createdIds.push(clone.id);
+    }
+    if (createdIds.length > 0) get().setSelectedIds(createdIds);
+  },
+  deleteSelected: () => {
+    const state = get();
+    const idSet = new Set(state.selectedIds);
+    if (idSet.size === 0) return;
+    const doomedObjects = state.objects.filter((o) => idSet.has(o.id));
+    const doomedConns = state.connections.filter((c) => idSet.has(c.fromId) || idSet.has(c.toId));
+    const connIds = new Set(doomedConns.map((c) => c.id));
+
+    set((s) => ({
+      objects: s.objects.filter((o) => !idSet.has(o.id)),
+      connections: s.connections.filter((c) => !connIds.has(c.id)),
+      selectedId: null,
+      selectedIds: [],
+      editingId: s.editingId && idSet.has(s.editingId) ? null : s.editingId,
+      isDirty: true,
+      undoStack: [
+        ...s.undoStack,
+        { type: 'bulk-delete' as const, objectsData: doomedObjects, strokesData: [], connectionsData: doomedConns },
+      ].slice(-MAX_UNDO_HISTORY),
+      redoStack: [],
+    }));
+    doomedObjects.forEach((o) => emitCollab({ kind: 'remove', id: o.id }));
+    void import('@/lib/db').then(({ deleteObject, deleteConnection }) => {
+      doomedObjects.forEach((o) => deleteObject(o.id).catch(() => {}));
+      doomedConns.forEach((c) => deleteConnection(c.id).catch(() => {}));
+    });
   },
 
   /* ---- Stacks ---------------------------------------------------------
