@@ -55,11 +55,15 @@ create table if not exists public.canvas_objects (
   parent_id  text,
   rotation   double precision default 0,
   locked     boolean default false,
-  created_at bigint,
-  updated_at bigint
+  created_at bigint default (extract(epoch from now()) * 1000)::bigint,
+  updated_at bigint default (extract(epoch from now()) * 1000)::bigint,
+  edited_at  bigint
 );
+alter table public.canvas_objects add column if not exists edited_at bigint;
 create index if not exists canvas_objects_user_idx   on public.canvas_objects (user_id);
 create index if not exists canvas_objects_canvas_idx on public.canvas_objects (canvas_id);
+create index if not exists canvas_objects_created_at_idx on public.canvas_objects (canvas_id, created_at desc);
+create index if not exists canvas_objects_edited_at_idx on public.canvas_objects (canvas_id, edited_at desc) where edited_at is not null;
 
 -- ---------- drawing_strokes ------------------------------------------------
 create table if not exists public.drawing_strokes (

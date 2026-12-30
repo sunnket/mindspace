@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { CanvasObjectData, DrawingStroke, ConnectionData, Scene, CommentThread, SkyState } from '@/lib/db';
+import { isContentEditUpdate } from '@/lib/blockTimestamps';
 import type { CanvasOp } from '@/lib/collab/types';
 import { CanvasBackground, DEFAULT_BACKGROUND } from '@/lib/canvasTheme';
 import type { RelaxEffectId } from '@/lib/relaxEffects';
@@ -666,9 +667,12 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       // Renaming a frame scene renames its FRAME too, or the next frame edit
       // would push the old title straight back over this one.
       if (scene?.frameId) {
+        const now = Date.now();
         return {
           scenes,
-          objects: state.objects.map((o) => (o.id === scene.frameId ? { ...o, content: name, updatedAt: Date.now() } : o)),
+          objects: state.objects.map((o) =>
+            o.id === scene.frameId ? { ...o, content: name, updatedAt: now, editedAt: now } : o
+          ),
           isDirty: true,
         };
       }
@@ -889,23 +893,32 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     return obj;
   },
   updateObject: (id, updates) => {
+    const existing = get().objects.find((o) => o.id === id);
+    if (!existing) return;
+
+    const now = Date.now();
+    const shouldStampEdited = updates.editedAt === undefined && isContentEditUpdate(existing, updates);
+    const stampedUpdates: Partial<CanvasObjectData> = shouldStampEdited
+      ? { ...updates, editedAt: now }
+      : updates;
+
     set((state) => {
       const obj = state.objects.find((o) => o.id === id);
       if (!obj) return {};
 
       const isWorkflowNode = obj.type === 'workflow-node' && obj.style?.workflowId;
-      const hasPosUpdate = updates.x !== undefined || updates.y !== undefined;
+      const hasPosUpdate = stampedUpdates.x !== undefined || stampedUpdates.y !== undefined;
       const shouldMoveWholeWorkflow = state.mode === 'pan';
 
       if (isWorkflowNode && hasPosUpdate && shouldMoveWholeWorkflow) {
         const workflowId = obj.style?.workflowId;
-        const dx = updates.x !== undefined ? updates.x - obj.x : 0;
-        const dy = updates.y !== undefined ? updates.y - obj.y : 0;
+        const dx = stampedUpdates.x !== undefined ? stampedUpdates.x - obj.x : 0;
+        const dy = stampedUpdates.y !== undefined ? stampedUpdates.y - obj.y : 0;
 
         if (dx === 0 && dy === 0) {
           return {
             objects: state.objects.map((o) =>
-              o.id === id ? { ...o, ...updates, updatedAt: Date.now() } : o
+              o.id === id ? { ...o, ...stampedUpdates, updatedAt: now } : o
             ),
             isDirty: true,
           };
@@ -914,13 +927,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         return {
           objects: state.objects.map((o) => {
             if (o.style?.workflowId === workflowId && o.type === 'workflow-node') {
-              const ox = o.id === id ? (updates.x ?? o.x) : (o.x + dx);
-              const oy = o.id === id ? (updates.y ?? o.y) : (o.y + dy);
+              const ox = o.id === id ? (stampedUpdates.x ?? o.x) : (o.x + dx);
+              const oy = o.id === id ? (stampedUpdates.y ?? o.y) : (o.y + dy);
               return {
-                ...o,
+                ...(o.id === id ? { ...o, ...stampedUpdates } : o),
                 x: ox,
                 y: oy,
-                updatedAt: Date.now(),
+                updatedAt: now,
               };
             }
             return o;
@@ -935,13 +948,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         && obj.style?.frameKind === 'scene'
         && state.scenes.some((s) => s.frameId === id);
       if (sceneFrame) {
-        const next = { ...obj, ...updates };
+        const next = { ...obj, ...stampedUpdates };
         const rect = { x: next.x, y: next.y, width: next.width, height: next.height };
         const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
         const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
         return {
           objects: state.objects.map((o) =>
-            o.id === id ? { ...o, ...updates, updatedAt: Date.now() } : o
+            o.id === id ? { ...o, ...stampedUpdates, updatedAt: now } : o
           ),
           scenes: state.scenes.map((s) =>
             s.frameId === id
@@ -954,12 +967,12 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
       return {
         objects: state.objects.map((o) =>
-          o.id === id ? { ...o, ...updates, updatedAt: Date.now() } : o
+          o.id === id ? { ...o, ...stampedUpdates, updatedAt: now } : o
         ),
         isDirty: true,
       };
     });
-    emitCollab({ kind: 'update', id, updates });
+    emitCollab({ kind: 'update', id, updates: stampedUpdates });
   },
   translateObjects: (moves) => {
     if (moves.length === 0) return;
@@ -1081,6 +1094,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       zIndex: get().getNextZIndex(),
       createdAt: Date.now(),
       updatedAt: Date.now(),
+      editedAt: undefined,
       style: src.style ? { ...src.style } : undefined,
     };
     if (src.type === 'arrow' && src.style) {
@@ -1628,9 +1642,17 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       case 'move':
       case 'edit':
         if (action.objectId && action.before) {
+          const now = Date.now();
           set({
             objects: state.objects.map(o =>
-              o.id === action.objectId ? { ...o, ...action.before, updatedAt: Date.now() } : o
+              o.id === action.objectId
+                ? {
+                    ...o,
+                    ...action.before,
+                    updatedAt: now,
+                    ...(action.type === 'edit' ? { editedAt: now } : {}),
+                  }
+                : o
             ),
             undoStack: newUndoStack,
             redoStack: [...state.redoStack, action],
@@ -1710,9 +1732,17 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       case 'move':
       case 'edit':
         if (action.objectId && action.after) {
+          const now = Date.now();
           set({
             objects: state.objects.map(o =>
-              o.id === action.objectId ? { ...o, ...action.after, updatedAt: Date.now() } : o
+              o.id === action.objectId
+                ? {
+                    ...o,
+                    ...action.after,
+                    updatedAt: now,
+                    ...(action.type === 'edit' ? { editedAt: now } : {}),
+                  }
+                : o
             ),
             undoStack: [...state.undoStack, action],
             redoStack: newRedoStack,
@@ -1998,11 +2028,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   activeWorkflowId: null,
   setActiveWorkflowId: (activeWorkflowId) => set({ activeWorkflowId }),
   recolorWorkflowGroup: (workflowId: string, updates: { color?: string; borderColor?: string; textColor?: string; branchColor?: string }) => {
+    const now = Date.now();
     set((state) => ({
       objects: state.objects.map((o) => {
         if (o.type === 'workflow-node' && o.style?.workflowId === workflowId) {
           return {
             ...o,
+            updatedAt: now,
+            editedAt: now,
             style: {
               ...o.style,
               ...updates,

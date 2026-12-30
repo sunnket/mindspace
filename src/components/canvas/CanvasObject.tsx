@@ -42,6 +42,7 @@ import { ImageShape, imageShapeStyle, nextImageShape, IMAGE_SHAPE_LABEL } from '
 import { adjustToFilter, type ImageAdjust } from '@/lib/image/pixels';
 import { getFrameKind, frameColorOf, frameKindMeta, objectsInFrame, type FrameKind } from '@/lib/frames';
 import { PIN_COLORS, pinShade, DEFAULT_PIN_COLOR } from '@/lib/brainstorm';
+import BlockTimestamp from './BlockTimestamp';
 
 /* ------------------------------------------------------------------
    Three block types drag in a syntax-highlighter or a diagram engine, and
@@ -662,6 +663,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [isHoveredRaw, setIsHovered] = useState(false);
+  const [timestampOpen, setTimestampOpen] = useState(false);
 
   /* A tour presents CONTENT — every trace of editing UI on the objects
      themselves goes away for the duration.
@@ -5366,6 +5368,7 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
         zIndex: obj.type === 'frame'
           ? (obj.zIndex ?? 0)
           : isDragging ? 1000
+          : timestampOpen ? 999
           /* A pile orders its own members, and an open one floats over the
              board — otherwise cards bloom out underneath their neighbours. */
           : stackSlot ? stackSlot.z
@@ -5898,6 +5901,19 @@ function CanvasObject({ obj, isSelected: isSelectedProp, isFocused }: CanvasObje
         )}
 
 
+
+      {/* Minimal corner created timestamp (hover) with click-to-view last edited status */}
+      {!isPin && obj.type !== 'arrow' && (
+        <BlockTimestamp
+          createdAt={obj.createdAt}
+          updatedAt={obj.updatedAt}
+          editedAt={obj.editedAt}
+          objectType={obj.type}
+          visible={isHovered}
+          blocked={isDragging || isResizing || isEditing || isTouring || mode === 'connector'}
+          onOpenChange={setTimestampOpen}
+        />
+      )}
 
       {/* Resize handle(s) */}
       {isSelected && (obj.type === 'frame' || obj.type === 'sticky') ? (
