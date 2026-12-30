@@ -26,6 +26,7 @@ function BlockTimestampPopover({
   editedAt,
   now,
   placeAbove,
+  alignLeft,
 }: BlockTimestampPopoverProps) {
   const editStatus = useMemo(
     () => getBlockEditStatus(createdAt, updatedAt, editedAt),
@@ -45,9 +46,9 @@ function BlockTimestampPopover({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: placeAbove ? 4 : -4, scale: 0.96 }}
       transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-      className={`absolute right-0 z-[120] min-w-[216px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 py-2.5 shadow-[var(--shadow-lg)] backdrop-blur-md ${
-        placeAbove ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-      }`}
+      className={`absolute z-[120] min-w-[216px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 py-2.5 shadow-[var(--shadow-lg)] backdrop-blur-md ${
+        alignLeft ? 'left-0' : 'right-0'
+      } ${placeAbove ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
       onMouseDown={stopEvent}
       onPointerDown={stopEvent}
       onClick={stopEvent}
