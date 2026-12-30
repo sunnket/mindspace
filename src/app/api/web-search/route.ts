@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
         headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9' },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (!res.ok) return [];
+      if (res.status !== 200) return [];
       return parseDdgHtml(await res.text(), limit);
     } catch {
       return [];
@@ -139,15 +139,36 @@ export async function GET(req: NextRequest) {
 
   const [results, ia] = await Promise.all([htmlSearch, instantAnswer]);
 
-  /* A verified encyclopedic answer leads when it exists, but it goes in as a
-     normal result so the caller only has one array to read. */
   const merged: WebResult[] = [...results];
   if (ia.abstract && ia.url && !merged.some((r) => r.url === ia.url)) {
     merged.unshift({ url: ia.url, title: ia.source || 'Overview', snippet: ia.abstract.slice(0, 400) });
   }
 
+  // Fallback to Wikipedia opensearch when cloud IPs hit DDG CAPTCHA walls.
+  if (merged.length === 0) {
+    try {
+      const wikiRes = await fetch(
+        `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=${limit}&format=json`,
+        {
+          headers: { 'User-Agent': 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)' },
+          signal: AbortSignal.timeout(5_000),
+        }
+      );
+      if (wikiRes.ok) {
+        const [, titles, descriptions, urls] = (await wikiRes.json()) as [string, string[], string[], string[]];
+        for (let i = 0; i < (titles?.length ?? 0) && merged.length < limit; i++) {
+          if (titles[i] && urls?.[i]) {
+            merged.push({ title: titles[i], snippet: descriptions?.[i] || '', url: urls[i] });
+          }
+        }
+      }
+    } catch {
+      /* ignore fallback failure */
+    }
+  }
+
   return NextResponse.json(
     { success: merged.length > 0, query: q, results: merged.slice(0, limit), abstract: ia.abstract },
-    { headers: { 'Cache-Control': 'public, max-age=1800' } },
+    { headers: { 'Cache-Control': merged.length > 0 ? 'public, max-age=1800' : 'no-store' } },
   );
 }

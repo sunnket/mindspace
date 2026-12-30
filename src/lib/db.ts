@@ -329,7 +329,16 @@ export async function getAbsoluteAllConnections(): Promise<ConnectionData[]> {
 export async function saveCanvasState(state: CanvasState): Promise<void> {
   if (isCollabSessionId(state.id)) return;
   const db = await getDB();
-  await db.put('canvas', state);
+  const existing = await db.get('canvas', state.id);
+  await db.put('canvas', {
+    ...existing,
+    ...state,
+    themeColor: state.themeColor ?? existing?.themeColor,
+    category: state.category ?? existing?.category,
+    isFavorite: state.isFavorite ?? existing?.isFavorite,
+    archived: state.archived ?? existing?.archived,
+    deleted: state.deleted ?? existing?.deleted,
+  });
 }
 
 export async function getCanvasState(id: string = 'root'): Promise<CanvasState | undefined> {
@@ -381,16 +390,16 @@ export async function updateCanvasMeta(id: string, patch: Partial<CanvasState>):
   const db = await getDB();
   const state = await db.get('canvas', id);
   if (!state) return;
-  await db.put('canvas', { ...state, ...patch, id });
+  await db.put('canvas', { ...state, ...patch, id, lastModified: Date.now() });
 }
 
 /** Permanently remove a canvas and everything inside it. */
 export async function deleteCanvasPermanently(id: string): Promise<void> {
   const db = await getDB();
   const [objs, strokes, conns] = await Promise.all([
-    db.getAllFromIndex('objects', 'by-parent', id),
-    db.getAllFromIndex('strokes', 'by-parent', id),
-    db.getAllFromIndex('connections', 'by-parent', id),
+    getAllObjects(id),
+    getAllStrokes(id),
+    getAllConnections(id),
   ]);
 
   const objTx = db.transaction('objects', 'readwrite');
@@ -435,9 +444,9 @@ export async function duplicateCanvas(id: string): Promise<string | null> {
   });
 
   const [objs, strokes, conns] = await Promise.all([
-    db.getAllFromIndex('objects', 'by-parent', id),
-    db.getAllFromIndex('strokes', 'by-parent', id),
-    db.getAllFromIndex('connections', 'by-parent', id),
+    getAllObjects(id),
+    getAllStrokes(id),
+    getAllConnections(id),
   ]);
 
   // Objects get fresh ids; keep a map so connections can be re-pointed

@@ -57,20 +57,33 @@ $$;
 
 create or replace function public.my_access_status()
 returns text
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public, auth
 as $$
-  select case
-    when auth.uid() is null then 'anon'
-    when to_regclass('public.allowlist') is not null and exists (
-      select 1 from public.allowlist a
-      where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))
-        and a.role = 'owner'
-    ) then 'owner'
-    else 'approved'
-  end
+declare
+  is_owner_row boolean := false;
+begin
+  if auth.uid() is null then
+    return 'anon';
+  end if;
+
+  if to_regclass('public.allowlist') is not null then
+    execute $q$
+      select exists (
+        select 1 from public.allowlist a
+        where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))
+          and a.role = 'owner'
+      )
+    $q$ into is_owner_row;
+    if is_owner_row then
+      return 'owner';
+    end if;
+  end if;
+
+  return 'approved';
+end;
 $$;
 
 grant execute on function public.is_approved() to anon, authenticated;

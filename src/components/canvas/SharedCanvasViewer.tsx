@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
+import Link from 'next/link';
 import { useCanvasStore } from '@/store/canvasStore';
 import { clamp } from '@/lib/utils';
 import { applyCanvasTheme, resetCanvasTheme, DEFAULT_BACKGROUND } from '@/lib/canvasTheme';
 import type { CanvasBackground } from '@/lib/canvasTheme';
 import type { BoardSnapshot } from '@/lib/share';
+import { IMAGE_SHAPE_CLIP, imageClipId } from '@/lib/imageShapes';
+import { attachTouchCanvas } from '@/lib/touchCanvas';
 import CanvasObject from './CanvasObject';
+import BlockErrorBoundary from './BlockErrorBoundary';
 import ConnectionsLayer from './ConnectionsLayer';
 import DrawingLayer from './DrawingLayer';
 
@@ -82,19 +86,39 @@ export default function SharedCanvasViewer({ snapshot }: { snapshot: BoardSnapsh
     return () => el.removeEventListener('wheel', onWheel);
   }, [setCamera]);
 
-  // Drag-anywhere panning.
+  // Drag-anywhere panning + mobile pinch-zoom/pan.
   const pan = useRef<{ x: number; y: number; camX: number; camY: number } | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    return attachTouchCanvas(el, {
+      getCamera: () => useCanvasStore.getState().camera,
+      setCamera,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      isSuspended: () => false,
+      isDrawing: () => false,
+      isDraggable: () => false,
+    });
+  }, [setCamera]);
+
   const onMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     const cam = useCanvasStore.getState().camera;
     pan.current = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y };
+    setIsPanning(true);
   };
   const onMouseMove = (e: React.MouseEvent) => {
     if (!pan.current) return;
     const cam = useCanvasStore.getState().camera;
     setCamera({ x: pan.current.camX + (e.clientX - pan.current.x), y: pan.current.camY + (e.clientY - pan.current.y), zoom: cam.zoom });
   };
-  const endPan = () => { pan.current = null; };
+  const endPan = () => {
+    pan.current = null;
+    setIsPanning(false);
+  };
 
   const zoomBy = (factor: number) => {
     const cam = useCanvasStore.getState().camera;
@@ -106,20 +130,49 @@ export default function SharedCanvasViewer({ snapshot }: { snapshot: BoardSnapsh
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 overflow-hidden select-none"
-      style={{ background: 'var(--bg-primary)', cursor: pan.current ? 'grabbing' : 'grab' }}
+      className="fixed inset-0 overflow-hidden select-none touch-none"
+      style={{ background: 'var(--bg-primary)', cursor: isPanning ? 'grabbing' : 'grab' }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onMouseUp={endPan}
       onMouseLeave={endPan}
     >
+      <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
+        <defs>
+          <filter id="ms-rough-1" x="-8%" y="-8%" width="116%" height="116%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="7" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <filter id="ms-rough-2" x="-12%" y="-12%" width="124%" height="124%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="3" seed="13" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          {(Object.keys(IMAGE_SHAPE_CLIP) as (keyof typeof IMAGE_SHAPE_CLIP)[]).map((shape) => {
+            const clip = IMAGE_SHAPE_CLIP[shape];
+            return (
+              <clipPath key={shape} id={imageClipId(shape)} clipPathUnits="objectBoundingBox">
+                {clip.kind === 'circle' ? (
+                  <circle cx="0.5" cy="0.5" r="0.5" />
+                ) : clip.kind === 'polygon' ? (
+                  <polygon points={clip.points} />
+                ) : (
+                  <path d={clip.d} />
+                )}
+              </clipPath>
+            );
+          })}
+        </defs>
+      </svg>
+
       <div className="canvas-grid" style={{ position: 'absolute', inset: 0 }} />
 
       <div className="canvas-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         <ConnectionsLayer />
         {objects.map((obj) => (
           <div key={obj.id} data-object-id={obj.id}>
-            <CanvasObject obj={obj} isSelected={false} isFocused={false} />
+            <BlockErrorBoundary x={obj.x} y={obj.y} width={obj.width} height={obj.height} label={obj.type}>
+              <CanvasObject obj={obj} isSelected={false} isFocused={false} />
+            </BlockErrorBoundary>
           </div>
         ))}
       </div>
@@ -147,13 +200,13 @@ export default function SharedCanvasViewer({ snapshot }: { snapshot: BoardSnapsh
       </div>
 
       {/* Made-with badge */}
-      <a
+      <Link
         href="/"
         className="fixed bottom-8 right-8 z-[200] glass-panel pointer-events-auto text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
         style={{ padding: '7px 12px', fontFamily: "'Outfit', sans-serif" }}
       >
         Made with <span className="text-[var(--accent)]">canvabrains</span>
-      </a>
+      </Link>
     </div>
   );
 }

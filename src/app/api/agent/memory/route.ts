@@ -52,10 +52,10 @@ function supabaseFromRequest(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const sb = supabaseFromRequest(req);
-  if (!sb) return NextResponse.json({ memories: [] });
+  if (!sb) return NextResponse.json({ success: true, memories: [] });
 
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return NextResponse.json({ memories: [] });
+  if (!user) return NextResponse.json({ success: true, memories: [] });
 
   const { data, error } = await sb
     .from('agent_memory')
@@ -66,20 +66,36 @@ export async function GET(req: NextRequest) {
 
   if (error) {
     console.error('[agent/memory] GET error:', error.message);
-    return NextResponse.json({ memories: [], error: error.message });
+    return NextResponse.json({ success: false, memories: [], error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ memories: data || [] });
+  return NextResponse.json({ success: true, memories: data || [] });
 }
 
 export async function POST(req: NextRequest) {
   const sb = supabaseFromRequest(req);
-  if (!sb) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!sb) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
-  const body = await req.json();
+  let body: { action?: string; category?: string; key?: string; value?: string; sourcePrompt?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  if (body.action === 'delete' && body.key) {
+    const { error } = await sb
+      .from('agent_memory')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('key', body.key);
+    if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true, deleted: true });
+  }
+
   const { category, key, value, sourcePrompt } = body;
 
   if (!key || !value) {
@@ -162,18 +178,16 @@ export async function DELETE(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
   const id = req.nextUrl.searchParams.get('id');
-  if (!id) return NextResponse.json({ error: 'id param required' }, { status: 400 });
+  const key = req.nextUrl.searchParams.get('key');
+  if (!id && !key) return NextResponse.json({ success: false, error: 'id or key param required' }, { status: 400 });
 
-  const { error } = await sb
-    .from('agent_memory')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', user.id);
+  const query = sb.from('agent_memory').delete().eq('user_id', user.id);
+  const { error } = id ? await query.eq('id', id) : await query.eq('key', key as string);
 
   if (error) {
     console.error('[agent/memory] DELETE error:', error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ deleted: true });
+  return NextResponse.json({ success: true, deleted: true });
 }

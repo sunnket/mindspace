@@ -1463,9 +1463,40 @@ export default function InfiniteCanvas() {
         return;
       }
 
+      // Tour presentations own the keyboard — do not hijack canvas tools mid-slide.
+      if (useCanvasStore.getState().isTouring) return;
+
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+
+      // Ctrl/Cmd+F = Spatial Search (must run before single-key F zoom-to-fit)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setSearchOpen(true);
+        return;
+      }
+
+      // Ctrl/Cmd+K = Command Palette
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+        return;
+      }
+
+      // Ctrl/Cmd+Z = Undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = Redo
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y')) {
+        e.preventDefault();
+        redo();
+        return;
+      }
+
       // F2 = rename the selected frame (the conventional rename key, and a
       // keyboard route to the title tab that doesn't depend on hitting it).
-      if (e.key === 'F2') {
+      if (e.key === 'F2' && !hasModifier) {
         const sel = useCanvasStore.getState().selectedId;
         const selObj = sel ? useCanvasStore.getState().objects.find((o) => o.id === sel) : null;
         if (selObj?.type === 'frame') {
@@ -1476,7 +1507,7 @@ export default function InfiniteCanvas() {
       }
 
       // F = zoom to fit everything on screen
-      if (e.key === 'f' || e.key === 'F') {
+      if (!hasModifier && (e.key === 'f' || e.key === 'F')) {
         const objs = useCanvasStore.getState().objects;
         if (objs.length === 0) return;
         const minX = Math.min(...objs.map((o) => o.x));
@@ -1496,7 +1527,7 @@ export default function InfiniteCanvas() {
       }
 
       // Space = temporary pan
-      if (e.code === 'Space' && !e.repeat) {
+      if (!hasModifier && e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         setPreviousMode(mode);
         setMode('pan');
@@ -1504,7 +1535,7 @@ export default function InfiniteCanvas() {
       }
 
       // D = draw mode
-      if (e.key === 'd' || e.key === 'D') {
+      if (!hasModifier && (e.key === 'd' || e.key === 'D')) {
         if (!e.repeat) {
           setPreviousMode(mode);
           setMode('draw');
@@ -1513,32 +1544,32 @@ export default function InfiniteCanvas() {
       }
 
       // T = text mode
-      if (e.key === 't' || e.key === 'T') {
+      if (!hasModifier && (e.key === 't' || e.key === 'T')) {
         setMode('text');
         return;
       }
 
       // S = shape mode
-      if (e.key === 's' || e.key === 'S') {
+      if (!hasModifier && (e.key === 's' || e.key === 'S')) {
         setMode('shape');
         return;
       }
 
       // A = arrow mode (deselect so the panel shows arrow tool defaults)
-      if (e.key === 'a' || e.key === 'A') {
+      if (!hasModifier && (e.key === 'a' || e.key === 'A')) {
         setMode('arrow');
         setSelectedId(null);
         return;
       }
 
       // R = frame/region mode
-      if (e.key === 'r' || e.key === 'R') {
+      if (!hasModifier && (e.key === 'r' || e.key === 'R')) {
         setMode('frame');
         return;
       }
 
       // V = select mode
-      if (e.key === 'v' || e.key === 'V') {
+      if (!hasModifier && (e.key === 'v' || e.key === 'V')) {
         setMode('select');
         return;
       }
@@ -1585,34 +1616,6 @@ export default function InfiniteCanvas() {
           removeObject(selectedId);
           dbDeleteObject(selectedId);
         }
-        return;
-      }
-
-      // Ctrl+F = search
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-        e.preventDefault();
-        setSearchOpen(true);
-        return;
-      }
-
-      // Ctrl+K = command palette
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen(true);
-        return;
-      }
-
-      // Ctrl+Z = undo
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-        return;
-      }
-
-      // Ctrl+Shift+Z = redo
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.shiftKey) {
-        e.preventDefault();
-        redo();
         return;
       }
     };

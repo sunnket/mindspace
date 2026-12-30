@@ -22,7 +22,7 @@ const ALLOWED = [
 
 function hostAllowed(host: string): boolean {
   const h = host.toLowerCase();
-  return ALLOWED.some((suffix) => h === suffix || h.endsWith('.' + suffix) || h.endsWith(suffix));
+  return ALLOWED.some((suffix) => h === suffix || h.endsWith('.' + suffix));
 }
 
 /** Shape the message body the way each provider expects. */
@@ -61,6 +61,8 @@ export async function POST(req: NextRequest) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payloadFor(target.hostname, text),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');

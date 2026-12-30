@@ -151,7 +151,10 @@ export function CountdownBlock({ obj }: { obj: CanvasObjectData }) {
   const updateObject = useCanvasStore((s) => s.updateObject);
   const tint = '#C97B4B';
 
-  const targetDateStr = (obj.style?.countdownDate as string) || '2026-06-14T09:00:00';
+  const [fallbackDate] = useState(() =>
+    new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 16)
+  );
+  const targetDateStr = (obj.style?.countdownDate as string) || fallbackDate;
   const title = (obj.style?.countdownTitle as string) || 'Launch day';
   const targetTime = useMemo(() => new Date(targetDateStr).getTime(), [targetDateStr]);
 

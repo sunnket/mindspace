@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  *   GET /api/weather?lat=..&lng=..    →  { location, current, daily[] }
  */
 
-const UA = 'MindspaceCanvas/1.0 (weather)';
+const UA = 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)';
 const TIMEOUT_MS = 8000;
 
 // WMO weather codes → human-readable + emoji
@@ -70,20 +70,20 @@ export async function GET(req: NextRequest) {
   let locationName = '';
   let country = '';
 
-  if (q) {
-    const geo = await geocodePlace(q);
-    if (!geo) return NextResponse.json({ error: `Could not find "${q}"` }, { status: 404 });
-    lat = geo.lat;
-    lng = geo.lng;
-    locationName = geo.name;
-    country = geo.country;
-  }
-
-  if (!isFinite(lat) || !isFinite(lng)) {
-    return NextResponse.json({ error: 'Provide ?q=<place> or ?lat=&lng=' }, { status: 400 });
-  }
-
   try {
+    if (q) {
+      const geo = await geocodePlace(q);
+      if (!geo) return NextResponse.json({ error: `Could not find "${q}"` }, { status: 404 });
+      lat = geo.lat;
+      lng = geo.lng;
+      locationName = geo.name;
+      country = geo.country;
+    }
+
+    if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return NextResponse.json({ error: 'Provide ?q=<place> or valid ?lat=&lng=' }, { status: 400 });
+    }
+
     const weatherUrl =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day' +

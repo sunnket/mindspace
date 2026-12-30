@@ -27,6 +27,18 @@ export default function CommandPalette() {
   const centerX = (window.innerWidth / 2 - camera.x) / camera.zoom;
   const centerY = (window.innerHeight / 2 - camera.y) / camera.zoom;
 
+  const zoomCentered = (nextZoom: number) => {
+    const cam = useCanvasStore.getState().camera;
+    const vw = window.innerWidth / 2;
+    const vh = window.innerHeight / 2;
+    const clamped = Math.min(Math.max(nextZoom, 0.1), 5);
+    useCanvasStore.getState().setCamera({
+      x: vw - (vw - cam.x) * (clamped / cam.zoom),
+      y: vh - (vh - cam.y) * (clamped / cam.zoom),
+      zoom: clamped,
+    });
+  };
+
   const commands: Command[] = [
     { id: 'select', label: 'Switch to Select Mode', shortcut: 'V', action: () => setMode('select'), category: 'Mode' },
     { id: 'draw', label: 'Switch to Draw Mode', shortcut: 'D', action: () => setMode('draw'), category: 'Mode' },
@@ -37,9 +49,9 @@ export default function CommandPalette() {
     { id: 'add-text', label: 'Add Text Block', action: () => addObject({ type: 'text', x: centerX, y: centerY, width: 900, height: 100, content: '' }), category: 'Create' },
     { id: 'add-sticky', label: 'Add Sticky Note', action: () => addObject({ type: 'sticky', x: centerX, y: centerY, width: 200, height: 160, content: '', style: { color: 'var(--sticky-yellow)' } }), category: 'Create' },
     { id: 'add-card', label: 'Add Card', action: () => addObject({ type: 'card', x: centerX, y: centerY, width: 300, height: 200, content: '' }), category: 'Create' },
-    { id: 'reset-zoom', label: 'Reset Zoom to 100%', action: () => useCanvasStore.getState().setCamera({ ...camera, zoom: 1 }), category: 'View' },
-    { id: 'zoom-in', label: 'Zoom In', shortcut: '⌘+', action: () => useCanvasStore.getState().setCamera({ ...camera, zoom: Math.min(camera.zoom * 1.25, 5) }), category: 'View' },
-    { id: 'zoom-out', label: 'Zoom Out', shortcut: '⌘-', action: () => useCanvasStore.getState().setCamera({ ...camera, zoom: Math.max(camera.zoom * 0.8, 0.1) }), category: 'View' },
+    { id: 'reset-zoom', label: 'Reset Zoom to 100%', action: () => zoomCentered(1), category: 'View' },
+    { id: 'zoom-in', label: 'Zoom In', action: () => zoomCentered(camera.zoom * 1.25), category: 'View' },
+    { id: 'zoom-out', label: 'Zoom Out', action: () => zoomCentered(camera.zoom * 0.8), category: 'View' },
   ];
 
   const filtered = query

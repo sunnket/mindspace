@@ -9,9 +9,17 @@ export async function GET(req: NextRequest) {
   if (!q) return NextResponse.json({ success: false, error: 'Provide ?q=country_name' }, { status: 400 });
 
   try {
-    const res = await fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(q)}?fields=name,capital,population,region,subregion,languages,currencies,flags,area,timezones`, {
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await fetch(
+      `https://restcountries.com/v3.1/name/${encodeURIComponent(q)}?fields=name,capital,population,region,subregion,languages,currencies,flags,area,timezones`,
+      {
+        headers: { 'User-Agent': 'Canvabrains/1.0 (https://github.com/sunnket/mindspace)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+
+    if (res.status === 404) {
+      return NextResponse.json({ success: false, error: `No country found for "${q}"` }, { status: 404 });
+    }
 
     if (!res.ok) {
       return NextResponse.json({ success: false, error: `REST Countries API returned ${res.status}` }, { status: 502 });

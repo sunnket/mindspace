@@ -21,6 +21,7 @@ create table if not exists public.canvases (
   threads       jsonb default '[]'::jsonb,
   background    jsonb,
   skillset      jsonb,
+  sky           jsonb default '{}'::jsonb,
   last_modified bigint,
   category      text,
   is_favorite   boolean default false,
@@ -33,6 +34,7 @@ alter table public.canvases add column if not exists scenes     jsonb default '[
 alter table public.canvases add column if not exists threads    jsonb default '[]'::jsonb;
 alter table public.canvases add column if not exists background  jsonb;
 alter table public.canvases add column if not exists skillset    jsonb;
+alter table public.canvases add column if not exists sky         jsonb default '{}'::jsonb;
 alter table public.canvases add column if not exists checkpoint  jsonb;
 alter table public.canvases add column if not exists category    text;
 alter table public.canvases add column if not exists is_favorite boolean default false;
@@ -75,8 +77,10 @@ create table if not exists public.drawing_strokes (
   size           double precision,
   parent_id      text,
   is_highlighter boolean default false,
+  brush          jsonb default '{}'::jsonb,
   created_at     bigint
 );
+alter table public.drawing_strokes add column if not exists brush jsonb default '{}'::jsonb;
 create index if not exists drawing_strokes_user_idx   on public.drawing_strokes (user_id);
 create index if not exists drawing_strokes_canvas_idx on public.drawing_strokes (canvas_id);
 
