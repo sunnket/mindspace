@@ -4,10 +4,11 @@ import React from 'react';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
 import { ensureReadableInk, readableInk } from '@/lib/canvasTheme';
 import { getCardTintMeta, normalizePatternId, normalizeTintId } from '@/lib/cardPatterns';
-import { STICKY_DEFAULT_COLOR } from '@/lib/utils';
 import { gistOf } from '@/lib/semanticZoom';
 import type { PreviewBlockProps } from './types';
 import styles from './ContinueCanvasPreview.module.css';
+
+const DEFAULT_STICKY_COLOR = '#FDF07A';
 
 function extractTodoLines(style?: Record<string, unknown>): string {
   const items = style?.todoItems;
@@ -133,7 +134,7 @@ export default React.memo(function PreviewBlock({
   }
 
   if (obj.type === 'sticky') {
-    const stickyBg = (obj.style?.color as string) || STICKY_DEFAULT_COLOR;
+    const stickyBg = (obj.style?.color as string) || DEFAULT_STICKY_COLOR;
     const pattern = normalizePatternId(obj.style?.cardPattern);
     const tint = normalizeTintId(obj.style?.cardTint);
     const tintMeta = getCardTintMeta(tint);
@@ -141,7 +142,7 @@ export default React.memo(function PreviewBlock({
       tint !== 'theme' ? (isDarkBoard ? tintMeta.darkHex : tintMeta.lightHex) : stickyBg;
     const ink = /^#/.test(effectiveBg)
       ? ensureReadableInk(obj.style?.textColor as string | undefined, effectiveBg)
-      : readableInk(STICKY_DEFAULT_COLOR);
+      : readableInk(DEFAULT_STICKY_COLOR);
 
     return (
       <div
