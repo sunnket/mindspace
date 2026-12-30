@@ -1,0 +1,109 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+  --card-art-ink: var(--accent, #d89a6e);
+  --card-art-rgb: var(--accent-rgb, 216, 154, 110);
+  color: var(--card-art-ink);
+  transition:
+    opacity 240ms ease-out,
+    color 220ms ease-out;
+}
+
+.tintTheme {
+  --card-art-ink: var(--accent, #d89a6e);
+  --card-art-rgb: var(--accent-rgb, 216, 154, 110);
+}
+
+.tintAmber {
+  --card-art-ink: #d89a6e;
+  --card-art-rgb: 216, 154, 110;
+}
+
+.tintRose {
+  --card-art-ink: #e06c88;
+  --card-art-rgb: 224, 108, 136;
+}
+
+.tintSage {
+  --card-art-ink: #3fa67a;
+  --card-art-rgb: 63, 166, 122;
+}
+
+.tintOcean {
+  --card-art-ink: #5b8def;
+  --card-art-rgb: 91, 141, 239;
+}
+
+.tintLilac {
+  --card-art-ink: #9b7bea;
+  --card-art-rgb: 155, 123, 234;
+}
+
+.tintGold {
+  --card-art-ink: #d4a24c;
+  --card-art-rgb: 212, 162, 76;
+}
+
+.wash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 95% at 0% 100%, rgba(var(--card-art-rgb), 0.13) 0%, transparent 62%),
+    radial-gradient(90% 80% at 100% 0%, rgba(var(--card-art-rgb), 0.08) 0%, transparent 58%);
+}
+
+:global([data-canvas-theme='light']) .wash {
+  background:
+    radial-gradient(120% 95% at 0% 100%, rgba(var(--card-art-rgb), 0.11) 0%, transparent 64%),
+    radial-gradient(90% 80% at 100% 0%, rgba(var(--card-art-rgb), 0.07) 0%, transparent 58%);
+}
+
+.tileSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  mask-image: radial-gradient(125% 115% at 18% 82%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 54%, rgba(0, 0, 0, 0.18) 100%);
+  -webkit-mask-image: radial-gradient(125% 115% at 18% 82%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 54%, rgba(0, 0, 0, 0.18) 100%);
+}
+
+:global([data-canvas-theme='light']) .tileSvg {
+  opacity: 0.24;
+}
+
+.variantHero .tileSvg {
+  opacity: 0.2;
+  mask-image: linear-gradient(112deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.52) 48%, rgba(0, 0, 0, 0.08) 85%);
+  -webkit-mask-image: linear-gradient(112deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.52) 48%, rgba(0, 0, 0, 0.08) 85%);
+}
+
+.variantNote .tileSvg {
+  opacity: 0.18;
+  mask-image: radial-gradient(130% 120% at 100% 100%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0.16) 100%);
+  -webkit-mask-image: radial-gradient(130% 120% at 100% 100%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 65%, rgba(0, 0, 0, 0.16) 100%);
+}
+
+.variantThumb .tileSvg {
+  opacity: 0.72;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+.heroWatermark {
+  position: absolute;
+  left: -18px;
+  bottom: -26px;
+  width: 340px;
+  height: 270px;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+:global([data-canvas-theme='light']) .heroWatermark {
+  opacity: 0.28;
+}

@@ -1183,9 +1183,20 @@ html, body {
   background: rgba(10, 10, 12, 0.82);
 }
 
-/* Clay & glass materials are hardcoded cream in light mode — give them dark,
-   theme-tinted surfaces so every modal/panel built on them (Collaborate,
-   Scenes, Margins, Shortcuts, tour bar…) stays legible on dark paper. */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  :root[data-canvas-theme="light"] .clay-card,
+  :root[data-canvas-theme="light"] .tool-panel {
+    background: color-mix(in srgb, var(--bg-primary) 38%, #ffffff 62%);
+    border-color: rgba(var(--accent-rgb), 0.14);
+  }
+  :root[data-canvas-theme="light"] .clay-inset {
+    background: color-mix(in srgb, var(--bg-secondary) 82%, rgba(45, 42, 38, 0.05) 18%);
+  }
+  :root[data-canvas-theme="light"] {
+    --preview-scrim: color-mix(in srgb, var(--bg-secondary) 86%, #ffffff 14%);
+  }
+}
+
 :root[data-canvas-theme="dark"] .clay-card,
 :root[data-canvas-theme="dark"] .tool-panel {
   background: var(--bg-secondary);

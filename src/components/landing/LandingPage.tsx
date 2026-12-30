@@ -24,7 +24,21 @@ import ChatPanel from '@/components/chat/ChatPanel';
 import { useChatUnreadTotal } from '@/store/chatStore';
 import { useAuthStore } from '@/store/authStore';
 import { exportBoardById } from '@/lib/boardIO';
-import { applyCanvasTheme, resetCanvasTheme, presetById, DEFAULT_BACKGROUND } from '@/lib/canvasTheme';
+import { applyCanvasTheme, resetCanvasTheme } from '@/lib/canvasTheme';
+import {
+  getHomeThemePreset,
+  getSavedHomeThemeId,
+  hydrateHomeThemeFromUser,
+  subscribeHomeTheme,
+} from '@/lib/homeTheme';
+import {
+  decodeCardStyle,
+  encodeCardStyle,
+  type ResolvedCardStyle,
+} from '@/lib/cardPatterns';
+import CardPatternLayer from '@/components/ui/CardPatternLayer';
+import CardStylePopover from '@/components/ui/CardStylePopover';
+import { supabase } from '@/lib/supabaseClient';
 import { CanvasBlueprint, CanvasCardPreview, Highlight } from './CanvasPreview';
 import { searchCanvases, type Scored } from '@/lib/canvasSearch';
 import { toast } from '@/store/toastStore';
@@ -245,7 +259,9 @@ export default function LandingPage() {
      in you have boards of your own, and "start from a template" was pushing them
      down the page every single visit — so for a signed-in user templates live in
      the Templates tab only, which is exactly where you'd go looking for one. */
-  const signedIn = !!useAuthStore((s) => s.user);
+  const authUser = useAuthStore((s) => s.user);
+  const signedIn = !!authUser;
+  const [homeThemeId, setHomeThemeId] = useState<string>(() => getSavedHomeThemeId());
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
@@ -299,12 +315,22 @@ export default function LandingPage() {
       .catch(console.error);
   }, [refresh]);
 
-  // The gallery ships on true black. Restore the default palette on unmount so
-  // an opened canvas starts from its own theme.
+  // Hydrate Home theme from account metadata if no explicit local choice exists,
+  // and stay reactive whenever the user picks a new Home theme from Profile or Header.
   useEffect(() => {
-    applyCanvasTheme(presetById('ink') || DEFAULT_BACKGROUND);
-    return () => resetCanvasTheme();
+    if (authUser?.user_metadata?.home_theme) {
+      hydrateHomeThemeFromUser(authUser.user_metadata.home_theme);
+    }
+  }, [authUser]);
+
+  useEffect(() => {
+    return subscribeHomeTheme((nextId) => setHomeThemeId(nextId));
   }, []);
+
+  useEffect(() => {
+    applyCanvasTheme(getHomeThemePreset(homeThemeId));
+    return () => resetCanvasTheme();
+  }, [homeThemeId]);
 
   // Lazy-load all objects the first time images/checkpoints tab is opened
   useEffect(() => {
@@ -457,14 +483,21 @@ export default function LandingPage() {
     const next = categories[idx === -1 ? 0 : (idx + 1) % categories.length];
     patchWorkspace(ws.id, { category: next });
   };
-  const handleColorCycle = async (e: React.MouseEvent, ws: WorkspaceWithStats) => {
-    e.stopPropagation();
-    const themeColors = ['#FAF6F1', '#FFF8DC', '#FFE4E6', '#E0F2FE', '#DCFCE7'];
-    const idx = themeColors.indexOf(ws.themeColor || '#FAF6F1');
-    const next = themeColors[(idx === -1 ? 0 : idx + 1) % themeColors.length];
-    setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, themeColor: next } : w)));
-    await updateCanvasTheme(ws.id, next);
-  };
+  const handleCardStyleChange = useCallback(
+    async (ws: WorkspaceWithStats, nextStyle: ResolvedCardStyle) => {
+      const encoded = encodeCardStyle(nextStyle);
+      setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, themeColor: encoded } : w)));
+      await updateCanvasTheme(ws.id, encoded);
+      if (authUser) {
+        void supabase
+          .from('canvases')
+          .update({ theme_color: encoded })
+          .eq('id', ws.id)
+          .eq('user_id', authUser.id);
+      }
+    },
+    [authUser]
+  );
 
   const handleDuplicate = async (e: React.MouseEvent, ws: WorkspaceWithStats) => {
     e.stopPropagation();
@@ -708,17 +741,17 @@ export default function LandingPage() {
 
   return (
     <div
-      className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex overflow-x-hidden relative paper-texture"
-      /* Soften the orange for the whole landing: the default terracotta read as
-         a heavy, dark orange on the cream — everything accent-tinted (text,
-         pills, hovers like the Continue card) inherits this lighter, airier tone
-         instead. Scoped here so the canvas keeps the deeper brand accent. */
-      style={{
-        ['--accent' as string]: '#D89A6E',
-        ['--accent-rgb' as string]: '216, 154, 110',
-        ['--accent-light' as string]: '#E9BE9B',
-        ['--accent-subtle' as string]: 'rgba(216, 154, 110, 0.12)',
-      }}
+      className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex overflow-x-hidden relative paper-texture transition-colors duration-200 ease-out"
+      style={
+        homeThemeId === 'ink'
+          ? {
+              ['--accent' as string]: '#D89A6E',
+              ['--accent-rgb' as string]: '216, 154, 110',
+              ['--accent-light' as string]: '#E9BE9B',
+              ['--accent-subtle' as string]: 'rgba(216, 154, 110, 0.12)',
+            }
+          : undefined
+      }
     >
       <div className="noise-overlay" />
 
@@ -826,7 +859,7 @@ export default function LandingPage() {
                   </kbd>
                 )}
               </div>
-              <AuthButton isInline={true} />
+              <AuthButton isInline={true} showHomeTheme={true} />
             </div>
           </header>
 
@@ -842,7 +875,9 @@ export default function LandingPage() {
 
           {/* ---------- HOME: Continue card ---------- */}
           <AnimatePresence mode="popLayout">
-            {!isLoading && activeSidebarTab === 'home' && continueWorkspace && !searchQuery && (
+            {!isLoading && activeSidebarTab === 'home' && continueWorkspace && !searchQuery && (() => {
+              const heroStyle = decodeCardStyle(continueWorkspace.themeColor, continueWorkspace.title);
+              return (
               <motion.section
                 key="continue"
                 initial={{ opacity: 0, y: 24 }}
@@ -852,19 +887,22 @@ export default function LandingPage() {
                 className="w-full"
               >
                 <div className="clay-card rounded-[28px] grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8 items-center relative overflow-hidden group" style={CONTINUE_CARD_PAD}>
+                  <CardPatternLayer pattern={heroStyle.pattern} tint={heroStyle.tint} variant="hero" />
                   {/* soft accent bloom */}
                   <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(var(--accent-rgb),0.10),transparent_65%)] pointer-events-none" />
 
-                  <div className="flex flex-col items-start gap-5 min-w-0">
-                    <span className="inline-flex items-center gap-2 text-[10px] text-[var(--accent)] uppercase font-extrabold tracking-[0.18em]">
-                      <span className="relative flex w-2 h-2">
-                        {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-[var(--accent)] opacity-60 animate-ping" />}
-                        <span className="relative inline-flex w-2 h-2 rounded-full bg-[var(--accent)]" />
+                  <div className="relative z-10 flex flex-col items-start gap-5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-3 w-full">
+                      <span className="inline-flex items-center gap-2 text-[10px] text-[var(--accent)] uppercase font-extrabold tracking-[0.18em]">
+                        <span className="relative flex w-2 h-2">
+                          {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-[var(--accent)] opacity-60 animate-ping" />}
+                          <span className="relative inline-flex w-2 h-2 rounded-full bg-[var(--accent)]" />
+                        </span>
+                        Continue where you left off
                       </span>
-                      Continue where you left off
-                    </span>
+                    </div>
 
-                    <div className="min-w-0">
+                    <div className="min-w-0 max-w-full">
                       <h2
                         onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
                         className="landing-hero-title text-4xl md:text-5xl leading-[1.02] font-normal tracking-[0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer transition-colors truncate"
@@ -883,15 +921,22 @@ export default function LandingPage() {
                       <StatChip icon={ICONS.thread} label={`${continueWorkspace.connectionCount} threads`} />
                     </div>
 
-                    <motion.button
-                      onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
-                      whileHover={{ y: -1 }}
-                      whileTap={{ scale: 0.97 }}
-                      transition={spring}
-                      className="mt-1 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)]/12 text-[var(--accent)] hover:bg-[var(--accent)]/20 border border-[var(--accent)]/15 text-xs font-extrabold tracking-wide cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 shadow-sm"
-                    >
-                      Open canvas {ICONS.arrowRight}
-                    </motion.button>
+                    <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                      <motion.button
+                        onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        transition={spring}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)]/12 text-[var(--accent)] hover:bg-[var(--accent)]/20 border border-[var(--accent)]/15 text-xs font-extrabold tracking-wide cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 shadow-sm"
+                      >
+                        Open canvas {ICONS.arrowRight}
+                      </motion.button>
+                      <CardStylePopover
+                        value={heroStyle}
+                        onChange={(next) => void handleCardStyleChange(continueWorkspace, next)}
+                        variant="pill"
+                      />
+                    </div>
                   </div>
 
                   {/* Preview recess */}
@@ -899,7 +944,7 @@ export default function LandingPage() {
                     onClick={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
                     whileHover={{ scale: 1.015 }}
                     transition={spring}
-                    className="clay-inset w-full h-48 md:h-56 rounded-2xl overflow-hidden relative cursor-pointer"
+                    className="relative z-10 clay-inset w-full h-48 md:h-56 rounded-2xl overflow-hidden cursor-pointer"
                   >
                     <CanvasCardPreview
                       objects={continueWorkspace.objects}
@@ -914,7 +959,8 @@ export default function LandingPage() {
                   </motion.div>
                 </div>
               </motion.section>
-            )}
+              );
+            })()}
           </AnimatePresence>
 
           {/* ---------- HOME: Recently visited ---------- */}
@@ -930,19 +976,22 @@ export default function LandingPage() {
                 variants={{ hidden: {}, show: { transition: { staggerChildren: reducedMotion ? 0 : 0.06 } } }}
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full"
               >
-                {[...nonDeleted].sort((a, b) => b.lastModified - a.lastModified).slice(0, 4).map((ws) => (
+                {[...nonDeleted].sort((a, b) => b.lastModified - a.lastModified).slice(0, 4).map((ws) => {
+                  const recentStyle = decodeCardStyle(ws.themeColor, ws.title);
+                  return (
                   <motion.div
                     key={ws.id}
                     variants={{ hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: spring } }}
                     whileHover={{ y: -5 }}
                     onClick={() => router.push(`/canvas?id=${ws.id}`)}
-                    className="clay-card rounded-3xl overflow-hidden p-3 flex flex-col gap-3 group cursor-pointer"
+                    className="clay-card rounded-3xl overflow-hidden p-3 flex flex-col gap-3 group cursor-pointer relative"
                   >
-                    <div className="clay-inset h-32 rounded-2xl relative overflow-hidden">
+                    <CardPatternLayer pattern={recentStyle.pattern} tint={recentStyle.tint} variant="card" />
+                    <div className="relative z-10 clay-inset h-32 rounded-2xl overflow-hidden">
                       <CanvasCardPreview objects={ws.objects} connections={ws.connections} height={128} compact />
                     </div>
-                    <div className="flex justify-between items-center gap-2" style={CARD_TEXT_PAD}>
-                      <div className="min-w-0">
+                    <div className="relative z-10 flex justify-between items-center gap-1.5" style={CARD_TEXT_PAD}>
+                      <div className="min-w-0 flex-1">
                         <h4 className="text-[15px] font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
                           {ws.title || 'untitled canvas'}
                         </h4>
@@ -950,22 +999,30 @@ export default function LandingPage() {
                           {getRelativeTime(ws.lastModified)} · {ws.objectCount} cards
                         </p>
                       </div>
-                      <motion.button
-                        onClick={(e) => toggleFavorite(e, ws)}
-                        whileTap={{ scale: 1.35 }}
-                        transition={spring}
-                        aria-label={ws.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-                        className={`p-2 rounded-full shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
-                          ws.isFavorite ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
-                        }`}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                      </motion.button>
+                      <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <CardStylePopover
+                          value={recentStyle}
+                          onChange={(next) => void handleCardStyleChange(ws, next)}
+                          variant="icon"
+                        />
+                        <motion.button
+                          onClick={(e) => toggleFavorite(e, ws)}
+                          whileTap={{ scale: 1.35 }}
+                          transition={spring}
+                          aria-label={ws.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                          className={`p-2 rounded-full shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 ${
+                            ws.isFavorite ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
+                          }`}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill={ws.isFavorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                          </svg>
+                        </motion.button>
+                      </div>
                     </div>
                   </motion.div>
-                ))}
+                  );
+                })}
               </motion.div>
             </section>
           )}
@@ -1415,7 +1472,9 @@ export default function LandingPage() {
                 layoutMode === 'grid' ? (
                   <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full">
                     <AnimatePresence mode="popLayout">
-                      {filteredList.map((ws) => (
+                      {filteredList.map((ws) => {
+                        const gridCardStyle = decodeCardStyle(ws.themeColor, ws.title);
+                        return (
                         <motion.div
                           key={ws.id}
                           layout
@@ -1425,10 +1484,11 @@ export default function LandingPage() {
                           transition={spring}
                           whileHover={{ y: -4 }}
                           onClick={() => router.push(`/canvas?id=${ws.id}`)}
-                          className="clay-card rounded-3xl flex flex-col group cursor-pointer relative"
+                          className="clay-card rounded-3xl overflow-hidden flex flex-col group cursor-pointer relative"
                           style={GRID_CARD_PAD}
                         >
-                         <div className="flex items-center justify-between w-full">
+                         <CardPatternLayer pattern={gridCardStyle.pattern} tint={gridCardStyle.tint} variant="card" />
+                         <div className="relative z-10 flex items-center justify-between w-full">
                           <div className="flex items-center gap-4 min-w-0 flex-1 pr-2">
                             <button
                               onClick={(e) => cycleCategory(e, ws)}
@@ -1521,7 +1581,11 @@ export default function LandingPage() {
                                 <CardAction label="Rename" onClick={(e) => startRenaming(e, ws.id, ws.title || '')} icon={ICONS.pencil} />
                                 <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
                                 <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
-                                <CardAction label="Cycle color" onClick={(e) => handleColorCycle(e, ws)} icon={ICONS.palette} />
+                                <CardStylePopover
+                                  value={gridCardStyle}
+                                  onChange={(next) => void handleCardStyleChange(ws, next)}
+                                  variant="icon"
+                                />
                                 <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
                                 <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
                               </>
@@ -1530,9 +1594,12 @@ export default function LandingPage() {
                          </div>
 
                           {/* WHY this canvas is in the results — and a way in. */}
-                          <SearchHits result={resultById.get(ws.id)} onOpen={openAtBlock} />
+                          <div className="relative z-10">
+                            <SearchHits result={resultById.get(ws.id)} onOpen={openAtBlock} />
+                          </div>
                         </motion.div>
-                      ))}
+                        );
+                      })}
                     </AnimatePresence>
 
                     {activeSidebarTab === 'home' && !searchQuery && (
@@ -1579,6 +1646,7 @@ export default function LandingPage() {
                         <tbody>
                           {filteredList.map((ws) => {
                             const res = resultById.get(ws.id);
+                            const rowCardStyle = decodeCardStyle(ws.themeColor, ws.title);
                             return (
                             <React.Fragment key={ws.id}>
                             <tr
@@ -1641,6 +1709,11 @@ export default function LandingPage() {
                                       />
                                       <CardAction label="Duplicate" onClick={(e) => handleDuplicate(e, ws)} icon={ICONS.copy} />
                                       <CardAction label="Download (.json)" onClick={(e) => handleDownload(e, ws)} icon={ICONS.download} />
+                                      <CardStylePopover
+                                        value={rowCardStyle}
+                                        onChange={(next) => void handleCardStyleChange(ws, next)}
+                                        variant="icon"
+                                      />
                                       <CardAction label={ws.archived ? 'Unarchive' : 'Archive'} onClick={(e) => toggleArchive(e, ws)} active={!!ws.archived} icon={<Icon size={14}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /></Icon>} />
                                       <CardAction label="Move to trash" onClick={(e) => toggleDelete(e, ws)} danger icon={<Icon size={14}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></Icon>} />
                                     </>
