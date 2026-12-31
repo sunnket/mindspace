@@ -1,10 +1,18 @@
 import { supabase } from './supabaseClient';
-import { CanvasState, CanvasObjectData, DrawingStroke, ConnectionData, COLLAB_SESSION_ID_PREFIX } from './db';
+import {
+  CanvasState,
+  CanvasObjectData,
+  DrawingStroke,
+  ConnectionData,
+  HeroPinSpot,
+  COLLAB_SESSION_ID_PREFIX,
+} from './db';
 import {
   saveCanvasState,
   saveObjects,
   saveStrokes,
   saveConnection,
+  getCanvasState,
   getAllCanvasStates,
   getAbsoluteAllObjects,
   getAbsoluteAllStrokes,
@@ -178,34 +186,46 @@ function mapConnection(c: ConnectionData, canvasId: string, userId: string) {
   };
 }
 
-/** Upsert a canvas row. scenes/threads/background are newer columns — if they
- *  don't exist yet, retry with the base columns so the canvas still saves. */
+/** Upsert a canvas row. Preserves existing local metadata (themeColor, heroPin,
+ *  category, favorite, archive, delete) when partial autosave payloads omit them,
+ *  and degrades gracefully if newer columns don't exist in Supabase yet. */
 async function upsertCanvasRow(state: Partial<CanvasState>, canvasId: string, userId: string) {
+  const existing = await getCanvasState(canvasId);
+  const resolvedHeroPin =
+    state.heroPin !== undefined ? state.heroPin : (existing?.heroPin ?? null);
+
   const base: Record<string, unknown> = {
     id: canvasId,
     user_id: userId,
-    title: state.title || 'Untitled Canvas',
-    theme_color: state.themeColor || '#FAF6F1',
-    camera: state.camera || { x: 0, y: 0, zoom: 1 },
-    checkpoint: state.checkpoint || null,
-    last_modified: state.lastModified || Date.now(),
-    category: state.category || 'personal',
-    is_favorite: state.isFavorite || false,
-    archived: state.archived || false,
-    deleted: state.deleted || false,
+    title: state.title ?? existing?.title ?? 'Untitled Canvas',
+    theme_color: state.themeColor ?? existing?.themeColor ?? '#FAF6F1',
+    camera: state.camera ?? existing?.camera ?? { x: 0, y: 0, zoom: 1 },
+    checkpoint: state.checkpoint ?? existing?.checkpoint ?? null,
+    last_modified: state.lastModified ?? existing?.lastModified ?? Date.now(),
+    category: state.category ?? existing?.category ?? 'personal',
+    is_favorite: state.isFavorite ?? existing?.isFavorite ?? false,
+    archived: state.archived ?? existing?.archived ?? false,
+    deleted: state.deleted ?? existing?.deleted ?? false,
   };
   const withoutSky = {
     ...base,
-    scenes: state.scenes || [],
-    threads: state.threads || [],
-    background: state.background || null,
-    skillset: state.skillset || null,
+    scenes: state.scenes ?? existing?.scenes ?? [],
+    threads: state.threads ?? existing?.threads ?? [],
+    background: state.background ?? existing?.background ?? null,
+    skillset: state.skillset ?? existing?.skillset ?? null,
   };
   const withSky = {
     ...withoutSky,
-    sky: state.sky || {},
+    sky: state.sky ?? existing?.sky ?? {},
   };
-  let { error } = await supabase.from('canvases').upsert(withSky);
+  const withHeroPin = {
+    ...withSky,
+    hero_pin: resolvedHeroPin,
+  };
+  let { error } = await supabase.from('canvases').upsert(withHeroPin);
+  if (error) {
+    ({ error } = await supabase.from('canvases').upsert(withSky));
+  }
   if (error) {
     // Retry without `sky` first so scenes/threads/background/skillset are NOT lost.
     ({ error } = await supabase.from('canvases').upsert(withoutSky));
@@ -292,11 +312,38 @@ async function flushNow(): Promise<void> {
 
 const DRAIN_POLL_MS = 50;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const inFlightMetaSyncs = new Set<Promise<void>>();
+
+/** Immediately syncs a canvas's metadata row (themeColor, heroPin, etc.) to Supabase. */
+export async function syncCanvasMetaToCloud(canvasId: string): Promise<void> {
+  if (canvasId.startsWith(COLLAB_SESSION_ID_PREFIX)) return;
+  const task = (async () => {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user?.id;
+      if (!userId) return;
+      const localState = await getCanvasState(canvasId);
+      if (!localState) return;
+      await upsertCanvasRow({ ...localState, lastModified: Date.now() }, canvasId, userId);
+    } catch (err) {
+      console.error('[sync] failed to sync canvas metadata:', err);
+    }
+  })();
+  inFlightMetaSyncs.add(task);
+  try {
+    await task;
+  } finally {
+    inFlightMetaSyncs.delete(task);
+  }
+}
 
 /** Pushes only the canvases with queued, unsynced edits — bounded so sign-out never hangs. */
 export async function flushPendingSync(deadlineMs: number): Promise<void> {
   let expired = false;
   const drain = async () => {
+    if (inFlightMetaSyncs.size > 0) {
+      await Promise.allSettled(Array.from(inFlightMetaSyncs));
+    }
     if (timer) {
       clearTimeout(timer);
       timer = null;
@@ -439,9 +486,10 @@ export async function pullCloudToLocal(userId: string): Promise<boolean> {
       await saveCanvasState({
         id: c.id,
         title: c.title,
-        themeColor: c.theme_color,
+        themeColor: c.theme_color ?? local?.themeColor,
         camera: c.camera,
         checkpoint: c.checkpoint ?? local?.checkpoint ?? undefined,
+        heroPin: (c.hero_pin as HeroPinSpot | null | undefined) ?? local?.heroPin ?? null,
         background: c.background ?? local?.background,
         scenes: c.scenes ?? local?.scenes ?? [],
         threads: c.threads ?? local?.threads ?? [],

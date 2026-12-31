@@ -1,15 +1,24 @@
 import { updateCanvasHeroPin, type CanvasObjectData, type HeroPinSpot } from './db';
+import { syncCanvasMetaToCloud } from './syncService';
 
 const HERO_PIN_STORAGE_KEY = 'mindspace_hero_pins_v1';
 
 export const PREVIEW_MIN_ZOOM = 0.08;
 export const PREVIEW_MAX_ZOOM = 1.85;
 const DEFAULT_PREVIEW_SCALE_RATIO = 0.34;
-const PIN_MATCH_POS_EPSILON = 6;
-const PIN_MATCH_ZOOM_EPSILON = 0.02;
+const PIN_MATCH_SCREEN_PX_EPSILON = 5;
+const PIN_MATCH_ZOOM_EPSILON = 0.015;
 
 function clampZoom(zoom: number): number {
   return Math.min(PREVIEW_MAX_ZOOM, Math.max(PREVIEW_MIN_ZOOM, zoom));
+}
+
+export function normalizePinSpot(spot: HeroPinSpot): HeroPinSpot {
+  return {
+    x: Math.round(spot.x * 10) / 10,
+    y: Math.round(spot.y * 10) / 10,
+    zoom: Math.round(clampZoom(spot.zoom) * 1000) / 1000,
+  };
 }
 
 function readPinMap(): Record<string, HeroPinSpot> {
@@ -34,20 +43,25 @@ function writePinMap(map: Record<string, HeroPinSpot>): void {
   }
 }
 
+export function clearAllLocalHeroPins(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(HERO_PIN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export function getStoredHeroPin(canvasId: string, dbPin?: HeroPinSpot | null): HeroPinSpot | null {
   const localPin = readPinMap()[canvasId];
-  const candidate = localPin ?? dbPin ?? null;
+  const candidate = dbPin !== undefined ? (dbPin ?? localPin ?? null) : (localPin ?? null);
   if (
     candidate &&
     Number.isFinite(candidate.x) &&
     Number.isFinite(candidate.y) &&
     Number.isFinite(candidate.zoom)
   ) {
-    return {
-      x: candidate.x,
-      y: candidate.y,
-      zoom: clampZoom(candidate.zoom),
-    };
+    return normalizePinSpot(candidate);
   }
   return null;
 }
@@ -57,29 +71,30 @@ export async function saveStoredHeroPin(
   spot: HeroPinSpot | null
 ): Promise<void> {
   const map = readPinMap();
-  if (spot) {
-    map[canvasId] = {
-      x: Math.round(spot.x * 10) / 10,
-      y: Math.round(spot.y * 10) / 10,
-      zoom: Math.round(clampZoom(spot.zoom) * 1000) / 1000,
-    };
+  const normalized = spot ? normalizePinSpot(spot) : null;
+  if (normalized) {
+    map[canvasId] = normalized;
   } else {
     delete map[canvasId];
   }
   writePinMap(map);
 
   try {
-    await updateCanvasHeroPin(canvasId, spot ? map[canvasId] : null);
+    await updateCanvasHeroPin(canvasId, normalized);
+    await syncCanvasMetaToCloud(canvasId);
   } catch (err) {
-    console.error('Failed to persist hero pin in IndexedDB:', err);
+    console.error('Failed to persist hero pin:', err);
   }
 }
 
 export function isSamePinSpot(a: HeroPinSpot | null, b: HeroPinSpot): boolean {
   if (!a) return false;
+  const scale = Math.max(0.05, b.zoom);
+  const dxScreen = Math.abs(a.x - b.x) * scale;
+  const dyScreen = Math.abs(a.y - b.y) * scale;
   return (
-    Math.abs(a.x - b.x) <= PIN_MATCH_POS_EPSILON &&
-    Math.abs(a.y - b.y) <= PIN_MATCH_POS_EPSILON &&
+    dxScreen <= PIN_MATCH_SCREEN_PX_EPSILON &&
+    dyScreen <= PIN_MATCH_SCREEN_PX_EPSILON &&
     Math.abs(a.zoom - b.zoom) <= PIN_MATCH_ZOOM_EPSILON
   );
 }
@@ -99,11 +114,7 @@ export function computeInitialPreviewView(
   containerHeight: number
 ): HeroPinSpot {
   if (pinnedSpot) {
-    return {
-      x: pinnedSpot.x,
-      y: pinnedSpot.y,
-      zoom: clampZoom(pinnedSpot.zoom),
-    };
+    return normalizePinSpot(pinnedSpot);
   }
 
   const vpW = typeof window !== 'undefined' ? window.innerWidth : 1440;
@@ -119,12 +130,12 @@ export function computeInitialPreviewView(
   const leftOffZoom = clampZoom(safeCamZoom * Math.max(ratio, DEFAULT_PREVIEW_SCALE_RATIO));
 
   if (hasMovedCamera || objects.length === 0) {
-    return { x: leftOffX, y: leftOffY, zoom: leftOffZoom };
+    return normalizePinSpot({ x: leftOffX, y: leftOffY, zoom: leftOffZoom });
   }
 
   const visibleObjects = objects.filter((o) => !o.style?.isMinimized);
   if (visibleObjects.length === 0) {
-    return { x: leftOffX, y: leftOffY, zoom: leftOffZoom };
+    return normalizePinSpot({ x: leftOffX, y: leftOffY, zoom: leftOffZoom });
   }
 
   let minX = Infinity;
@@ -141,9 +152,9 @@ export function computeInitialPreviewView(
   const boxH = Math.max(120, maxY - minY + 120);
   const fitZoom = clampZoom(Math.min(containerWidth / boxW, containerHeight / boxH, 0.72));
 
-  return {
+  return normalizePinSpot({
     x: (minX + maxX) / 2,
     y: (minY + maxY) / 2,
     zoom: fitZoom,
-  };
+  });
 }
