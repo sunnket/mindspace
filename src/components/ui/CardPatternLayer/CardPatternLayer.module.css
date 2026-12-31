@@ -7,37 +7,18 @@
   z-index: 0;
 }
 
-/* Google Keep velvety matte card fills (Dark default + Light theme adaptation) */
+/* Velvety matte card fills (Dark default + Light theme adaptation via CSS tokens) */
 .solidFill {
   position: absolute;
   inset: 0;
+  background-color: var(--tint-dark);
   transition: background-color 200ms ease-out;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-.tintCoral { background-color: #77172e; }
-.tintPeach { background-color: #692b17; }
-.tintSand { background-color: #7c4a03; }
-.tintMint { background-color: #264d3b; }
-.tintSage { background-color: #0c625d; }
-.tintFog { background-color: #256377; }
-.tintStorm { background-color: #284255; }
-.tintDuskPlum { background-color: #472e5b; }
-.tintBlossom { background-color: #6c394f; }
-.tintClay { background-color: #4b443a; }
-.tintChalk { background-color: #232427; }
-
-:global([data-canvas-theme='light']) .tintCoral { background-color: #faafa8; }
-:global([data-canvas-theme='light']) .tintPeach { background-color: #f39f76; }
-:global([data-canvas-theme='light']) .tintSand { background-color: #fff8b8; }
-:global([data-canvas-theme='light']) .tintMint { background-color: #e2f6d3; }
-:global([data-canvas-theme='light']) .tintSage { background-color: #b4ddd3; }
-:global([data-canvas-theme='light']) .tintFog { background-color: #d4e4ed; }
-:global([data-canvas-theme='light']) .tintStorm { background-color: #aeccdc; }
-:global([data-canvas-theme='light']) .tintDuskPlum { background-color: #d3bfdb; }
-:global([data-canvas-theme='light']) .tintBlossom { background-color: #f6e2dd; }
-:global([data-canvas-theme='light']) .tintClay { background-color: #e9e3d4; }
-:global([data-canvas-theme='light']) .tintChalk { background-color: #efeff1; }
+:global([data-canvas-theme='light']) .solidFill {
+  background-color: var(--tint-light);
+}
 
 /* Single corner illustration container — strictly <= 40% of the card, whisper-low opacity */
 .cornerArt {

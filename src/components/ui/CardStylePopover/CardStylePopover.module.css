@@ -17,11 +17,15 @@
     transform 120ms ease-out;
 }
 
-.triggerHero:hover,
-.triggerHeroActive {
-  border-color: rgba(var(--accent-rgb, 216, 154, 110), 0.48);
-  background: var(--accent-subtle, rgba(216, 154, 110, 0.15));
-  color: var(--accent, #d89a6e);
+.triggerHero:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.24));
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary, #f4efe8);
+}
+
+:global([data-canvas-theme='light']) .triggerHero:hover {
+  background: rgba(45, 42, 38, 0.06);
+  color: var(--text-primary, #2d2a26);
 }
 
 .triggerIcon {
@@ -42,15 +46,19 @@
     transform 120ms ease-out;
 }
 
-.triggerIcon:hover,
-.triggerIconActive {
-  color: var(--accent, #d89a6e);
-  background: var(--accent-subtle, rgba(216, 154, 110, 0.14));
+.triggerIcon:hover {
+  color: var(--text-primary, #f4efe8);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:global([data-canvas-theme='light']) .triggerIcon:hover {
+  color: var(--text-primary, #2d2a26);
+  background: rgba(45, 42, 38, 0.06);
 }
 
 .triggerHero:focus-visible,
 .triggerIcon:focus-visible {
-  outline: 2px solid var(--accent, #d89a6e);
+  outline: 2px solid rgba(255, 255, 255, 0.35);
   outline-offset: 2px;
 }
 

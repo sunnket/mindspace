@@ -6,9 +6,35 @@ export type SignatureSceneId =
   | 'crane'
   | 'saturn';
 
+export type AtelierNatureSceneId =
+  | 'fuji'
+  | 'sakura'
+  | 'wave'
+  | 'aurora'
+  | 'koi'
+  | 'torii'
+  | 'bonsai'
+  | 'desert'
+  | 'lotus'
+  | 'monstera';
+
+export type AtelierClassicSceneId =
+  | 'eclipse'
+  | 'lighthouse'
+  | 'sailboat'
+  | 'compass'
+  | 'constellation'
+  | 'cathedral'
+  | 'hourglass'
+  | 'feather'
+  | 'chess'
+  | 'gramophone';
+
 export type CardPatternId =
   | 'none'
   | SignatureSceneId
+  | AtelierNatureSceneId
+  | AtelierClassicSceneId
   | 'dusk'
   | 'vinyl'
   | 'botanical'
@@ -22,15 +48,28 @@ export type CardPatternId =
 export type CardTintId =
   | 'theme'
   | 'coral'
+  | 'crimson'
   | 'peach'
+  | 'terracotta'
   | 'sand'
+  | 'amber_glow'
+  | 'olive'
   | 'mint'
+  | 'emerald'
   | 'sage'
+  | 'lagoon'
   | 'fog'
   | 'storm'
+  | 'cobalt'
+  | 'indigo'
   | 'dusk_plum'
+  | 'velvet'
   | 'blossom'
+  | 'mauve'
+  | 'espresso'
+  | 'bronze'
   | 'clay'
+  | 'obsidian_slate'
   | 'chalk';
 
 export interface CardPatternMeta {
@@ -41,9 +80,9 @@ export interface CardPatternMeta {
 export interface CardTintMeta {
   id: CardTintId;
   label: string;
-  /** Google Keep dark-mode velvety matte surface hex */
+  /** Dark-mode velvety matte surface hex */
   darkHex: string;
-  /** Google Keep light-mode soft editorial pastel surface hex */
+  /** Light-mode soft editorial pastel surface hex */
   lightHex: string;
 }
 
@@ -55,17 +94,37 @@ export interface ResolvedCardStyle {
 export const CARD_PATTERNS: CardPatternMeta[] = [
   { id: 'none', label: 'No background' },
   { id: 'amour', label: 'Amour' },
-  { id: 'dusk', label: 'Twilight Hills' },
+  { id: 'fuji', label: 'Mt. Fuji' },
+  { id: 'sakura', label: 'Sakura Branch' },
+  { id: 'wave', label: 'Great Wave' },
+  { id: 'aurora', label: 'Northern Lights' },
+  { id: 'eclipse', label: 'Solar Eclipse' },
+  { id: 'koi', label: 'Koi Pond' },
+  { id: 'torii', label: 'Floating Torii' },
+  { id: 'bonsai', label: 'Zen Bonsai' },
+  { id: 'lotus', label: 'Sacred Lotus' },
   { id: 'crescent', label: 'Crescent' },
-  { id: 'vinyl', label: 'Vinyl & Arch' },
+  { id: 'saturn', label: 'Saturn' },
+  { id: 'constellation', label: 'Astrolabe' },
+  { id: 'compass', label: 'Celestial Compass' },
+  { id: 'desert', label: 'Sahara Dunes' },
+  { id: 'lighthouse', label: 'Lighthouse' },
+  { id: 'sailboat', label: 'Regatta' },
   { id: 'deco', label: 'Art Deco' },
-  { id: 'botanical', label: 'Botanical' },
+  { id: 'cathedral', label: 'Gothic Arch' },
+  { id: 'hourglass', label: 'Hourglass' },
+  { id: 'feather', label: 'Quill & Ink' },
+  { id: 'chess', label: 'Grandmaster' },
+  { id: 'gramophone', label: 'Jazz Horn' },
   { id: 'rosa', label: 'Rosa' },
-  { id: 'notes', label: 'Atelier' },
+  { id: 'monstera', label: 'Monstera' },
   { id: 'crane', label: 'Origami' },
+  { id: 'dusk', label: 'Twilight Hills' },
+  { id: 'vinyl', label: 'Vinyl & Arch' },
+  { id: 'botanical', label: 'Botanical' },
+  { id: 'notes', label: 'Atelier' },
   { id: 'pines', label: 'Pine Horizon' },
   { id: 'coast', label: 'Coastal' },
-  { id: 'saturn', label: 'Saturn' },
   { id: 'cinema', label: 'Cinema' },
   { id: 'nocturne', label: 'Nocturne' },
   { id: 'monarch', label: 'Monarch' },
@@ -74,15 +133,28 @@ export const CARD_PATTERNS: CardPatternMeta[] = [
 export const CARD_TINTS: CardTintMeta[] = [
   { id: 'theme', label: 'Default', darkHex: '', lightHex: '' },
   { id: 'coral', label: 'Coral', darkHex: '#77172E', lightHex: '#FAAFA8' },
+  { id: 'crimson', label: 'Bordeaux', darkHex: '#5C1322', lightHex: '#F7C6CE' },
   { id: 'peach', label: 'Peach', darkHex: '#692B17', lightHex: '#F39F76' },
+  { id: 'terracotta', label: 'Terracotta', darkHex: '#5E2418', lightHex: '#F4C5B3' },
   { id: 'sand', label: 'Sand', darkHex: '#7C4A03', lightHex: '#FFF8B8' },
+  { id: 'amber_glow', label: 'Honey Amber', darkHex: '#633B08', lightHex: '#FDE6A8' },
+  { id: 'olive', label: 'Olive Grove', darkHex: '#3B4620', lightHex: '#E2E9C5' },
   { id: 'mint', label: 'Mint', darkHex: '#264D3B', lightHex: '#E2F6D3' },
+  { id: 'emerald', label: 'Forest Emerald', darkHex: '#123F31', lightHex: '#C5EAD9' },
   { id: 'sage', label: 'Sage', darkHex: '#0C625D', lightHex: '#B4DDD3' },
+  { id: 'lagoon', label: 'Teal Lagoon', darkHex: '#0F4C5C', lightHex: '#BFE5EC' },
   { id: 'fog', label: 'Fog', darkHex: '#256377', lightHex: '#D4E4ED' },
   { id: 'storm', label: 'Storm', darkHex: '#284255', lightHex: '#AECCDC' },
+  { id: 'cobalt', label: 'Midnight Cobalt', darkHex: '#1B335F', lightHex: '#C6D7F5' },
+  { id: 'indigo', label: 'Royal Indigo', darkHex: '#28265A', lightHex: '#D2D1F4' },
   { id: 'dusk_plum', label: 'Dusk', darkHex: '#472E5B', lightHex: '#D3BFDB' },
+  { id: 'velvet', label: 'Mulberry', darkHex: '#521E45', lightHex: '#EDC6E2' },
   { id: 'blossom', label: 'Blossom', darkHex: '#6C394F', lightHex: '#F6E2DD' },
+  { id: 'mauve', label: 'Dusty Rose', darkHex: '#583442', lightHex: '#EED4DC' },
+  { id: 'espresso', label: 'Espresso', darkHex: '#38261E', lightHex: '#E6D6CC' },
+  { id: 'bronze', label: 'Warm Bronze', darkHex: '#4A3825', lightHex: '#EAE0D0' },
   { id: 'clay', label: 'Clay', darkHex: '#4B443A', lightHex: '#E9E3D4' },
+  { id: 'obsidian_slate', label: 'Obsidian Slate', darkHex: '#191D24', lightHex: '#E2E6EC' },
   { id: 'chalk', label: 'Chalk', darkHex: '#232427', lightHex: '#EFEFF1' },
 ];
 

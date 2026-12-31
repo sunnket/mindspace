@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  getCardTintMeta,
   normalizePatternId,
   normalizeTintId,
   type CardPatternId,
@@ -15,20 +16,6 @@ interface CardPatternLayerProps {
   tint?: CardTintId | string;
   variant?: 'card' | 'hero' | 'note' | 'thumb';
 }
-
-const TINT_FILL_CLASS: Record<Exclude<CardTintId, 'theme'>, string> = {
-  coral: styles.tintCoral,
-  peach: styles.tintPeach,
-  sand: styles.tintSand,
-  mint: styles.tintMint,
-  sage: styles.tintSage,
-  fog: styles.tintFog,
-  storm: styles.tintStorm,
-  dusk_plum: styles.tintDuskPlum,
-  blossom: styles.tintBlossom,
-  clay: styles.tintClay,
-  chalk: styles.tintChalk,
-};
 
 export default function CardPatternLayer({
   pattern,
@@ -50,6 +37,7 @@ export default function CardPatternLayer({
     return null;
   }
 
+  const tintMeta = getCardTintMeta(cleanTint);
   const artClass =
     variant === 'hero'
       ? styles.heroArt
@@ -60,7 +48,15 @@ export default function CardPatternLayer({
   return (
     <div className={styles.layer} aria-hidden="true">
       {cleanTint !== 'theme' && (
-        <div className={`${styles.solidFill} ${TINT_FILL_CLASS[cleanTint]}`} />
+        <div
+          className={styles.solidFill}
+          style={
+            {
+              '--tint-dark': tintMeta.darkHex,
+              '--tint-light': tintMeta.lightHex,
+            } as React.CSSProperties
+          }
+        />
       )}
       {cleanPattern !== 'none' && (
         <div className={artClass}>
