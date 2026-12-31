@@ -3,6 +3,8 @@
 import React from 'react';
 import type { CardPatternId } from '@/lib/cardPatterns';
 import { SIGNATURE_SCENES, isSignatureScene } from './signatureScenes';
+import { ATELIER_NATURE_SCENES, isAtelierNatureScene } from './atelierNatureScenes';
+import { ATELIER_CLASSIC_SCENES, isAtelierClassicScene } from './atelierClassicScenes';
 
 interface SceneArtworkProps {
   scene: CardPatternId;
@@ -18,6 +20,8 @@ interface SceneArtworkProps {
 export default function SceneArtwork({ scene, thumb = false }: SceneArtworkProps) {
   if (scene === 'none') return null;
   if (isSignatureScene(scene)) return SIGNATURE_SCENES[scene](thumb);
+  if (isAtelierNatureScene(scene)) return ATELIER_NATURE_SCENES[scene](thumb);
+  if (isAtelierClassicScene(scene)) return ATELIER_CLASSIC_SCENES[scene](thumb);
 
   if (scene === 'vinyl') {
     // Inspired by Google Keep's Music / Vinyl & Arch card background

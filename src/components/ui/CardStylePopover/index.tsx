@@ -42,8 +42,6 @@ export default function CardStylePopover({
   const colorStripRef = useHorizontalScroll<HTMLDivElement>();
   const sceneStripRef = useHorizontalScroll<HTMLDivElement>();
 
-  const isCustomized = value.pattern !== 'none' || value.tint !== 'theme';
-
   useEffect(() => {
     if (!open) return;
     const syncThemeFlag = () => {
@@ -112,11 +110,7 @@ export default function CardStylePopover({
         title="Background options"
         aria-label="Background options"
         aria-expanded={open}
-        className={
-          variant === 'pill'
-            ? `${styles.triggerHero} ${isCustomized || open ? styles.triggerHeroActive : ''}`
-            : `${styles.triggerIcon} ${isCustomized || open ? styles.triggerIconActive : ''}`
-        }
+        className={variant === 'pill' ? styles.triggerHero : styles.triggerIcon}
       >
         {/* Google Keep style minimal artist palette icon */}
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
