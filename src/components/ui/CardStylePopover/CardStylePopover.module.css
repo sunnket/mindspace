@@ -75,22 +75,36 @@
   will-change: transform;
 }
 
-/* Google Keep two-row horizontal floating background tray */
+/* Vertical scrollable background menu */
 .tray {
-  width: min(560px, calc(100vw - 20px));
-  max-width: calc(100vw - 20px);
+  width: min(316px, calc(100vw - 20px));
+  max-height: min(410px, calc(100vh - 20px));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   box-sizing: border-box;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: #202124;
+  padding: 14px;
+  border-radius: 20px;
+  background: #1c1d20;
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.62),
-    0 4px 14px rgba(0, 0, 0, 0.4);
+    0 22px 54px rgba(0, 0, 0, 0.65),
+    0 4px 14px rgba(0, 0, 0, 0.42);
   color: #e8eaed;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.tray::-webkit-scrollbar {
+  width: 5px;
+}
+
+.tray::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
 }
 
 :global([data-canvas-theme='light']) .tray {
@@ -100,48 +114,48 @@
     0 18px 46px rgba(45, 42, 38, 0.18),
     0 4px 12px rgba(45, 42, 38, 0.08);
   color: #2d2a26;
+  scrollbar-color: rgba(45, 42, 38, 0.22) transparent;
 }
 
-.row {
+.section {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  overflow-x: auto;
-  padding: 5px 4px;
-  scrollbar-width: none;
 }
 
-.row::-webkit-scrollbar {
-  display: none;
+.sectionLabel {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.48);
+  padding: 0 2px;
 }
 
-.scrollStrip {
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+:global([data-canvas-theme='light']) .sectionLabel {
+  color: rgba(45, 42, 38, 0.5);
 }
 
-.scrollStrip > * {
-  scroll-snap-align: start;
+.colorGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  justify-items: center;
+  padding: 2px 0;
 }
 
-.scrollStrip[data-at-start='false'][data-at-end='false'] {
-  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-}
-
-.scrollStrip[data-at-start='true'][data-at-end='false'] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
-}
-
-.scrollStrip[data-at-start='false'][data-at-end='true'] {
-  mask-image: linear-gradient(to right, transparent 0, #000 20px);
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px);
+.sceneGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  justify-items: center;
+  padding: 2px 0;
 }
 
 .divider {
   height: 1px;
   width: 100%;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.09);
 }
 
@@ -149,17 +163,16 @@
   background: rgba(45, 42, 38, 0.09);
 }
 
-/* Row 1: Solid color circles (32px) */
+/* Color circles (34px) */
 .colorCircle {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
   border: 2px solid rgba(255, 255, 255, 0.18);
   background: transparent;
   padding: 0;
   cursor: pointer;
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -183,17 +196,16 @@
   border-color: rgba(45, 42, 38, 0.6);
 }
 
-/* Row 2: Scene art circles (40px) */
+/* Scene art circles (44px) */
 .sceneCircle {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 9999px;
   border: 2px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.04);
   padding: 0;
   cursor: pointer;
-  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -239,15 +251,14 @@
 
 .colorCircle:focus-visible,
 .sceneCircle:focus-visible {
-  outline: 2px solid var(--accent, #d89a6e);
+  outline: 2px solid rgba(255, 255, 255, 0.4);
   outline-offset: 2px;
 }
 
-/* Google Keep top-right mini checkmark badge */
 .checkBadge {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -3px;
+  right: -3px;
   width: 15px;
   height: 15px;
   border-radius: 9999px;

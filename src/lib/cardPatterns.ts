@@ -27,14 +27,25 @@ export type AtelierClassicSceneId =
   | 'cathedral'
   | 'hourglass'
   | 'feather'
-  | 'chess'
   | 'gramophone';
+
+export type AtelierHarmonySceneId =
+  | 'starfall'
+  | 'starlight'
+  | 'nebula'
+  | 'tidal'
+  | 'surf'
+  | 'abyss'
+  | 'symphony'
+  | 'piano'
+  | 'acoustic';
 
 export type CardPatternId =
   | 'none'
   | SignatureSceneId
   | AtelierNatureSceneId
   | AtelierClassicSceneId
+  | AtelierHarmonySceneId
   | 'dusk'
   | 'vinyl'
   | 'botanical'
@@ -94,37 +105,45 @@ export interface ResolvedCardStyle {
 export const CARD_PATTERNS: CardPatternMeta[] = [
   { id: 'none', label: 'No background' },
   { id: 'amour', label: 'Amour' },
+  { id: 'starfall', label: 'Shooting Stars' },
+  { id: 'starlight', label: 'Starry Night' },
+  { id: 'nebula', label: 'Star Cluster' },
+  { id: 'crescent', label: 'Crescent' },
+  { id: 'eclipse', label: 'Solar Eclipse' },
+  { id: 'saturn', label: 'Saturn' },
+  { id: 'constellation', label: 'Astrolabe' },
+  { id: 'wave', label: 'Great Wave' },
+  { id: 'tidal', label: 'Ocean Swell' },
+  { id: 'surf', label: 'Moonlit Tide' },
+  { id: 'abyss', label: 'Ocean Currents' },
+  { id: 'lighthouse', label: 'Lighthouse' },
+  { id: 'sailboat', label: 'Regatta' },
+  { id: 'coast', label: 'Coastal' },
+  { id: 'symphony', label: 'Music Staff' },
+  { id: 'piano', label: 'Grand Keys' },
+  { id: 'acoustic', label: 'Acoustic Strings' },
+  { id: 'vinyl', label: 'Vinyl & Arch' },
+  { id: 'gramophone', label: 'Jazz Horn' },
   { id: 'fuji', label: 'Mt. Fuji' },
   { id: 'sakura', label: 'Sakura Branch' },
-  { id: 'wave', label: 'Great Wave' },
   { id: 'aurora', label: 'Northern Lights' },
-  { id: 'eclipse', label: 'Solar Eclipse' },
   { id: 'koi', label: 'Koi Pond' },
   { id: 'torii', label: 'Floating Torii' },
   { id: 'bonsai', label: 'Zen Bonsai' },
   { id: 'lotus', label: 'Sacred Lotus' },
-  { id: 'crescent', label: 'Crescent' },
-  { id: 'saturn', label: 'Saturn' },
-  { id: 'constellation', label: 'Astrolabe' },
-  { id: 'compass', label: 'Celestial Compass' },
+  { id: 'rosa', label: 'Rosa' },
+  { id: 'monstera', label: 'Monstera' },
+  { id: 'botanical', label: 'Botanical' },
   { id: 'desert', label: 'Sahara Dunes' },
-  { id: 'lighthouse', label: 'Lighthouse' },
-  { id: 'sailboat', label: 'Regatta' },
+  { id: 'pines', label: 'Pine Horizon' },
+  { id: 'dusk', label: 'Twilight Hills' },
+  { id: 'compass', label: 'Celestial Compass' },
   { id: 'deco', label: 'Art Deco' },
   { id: 'cathedral', label: 'Gothic Arch' },
   { id: 'hourglass', label: 'Hourglass' },
   { id: 'feather', label: 'Quill & Ink' },
-  { id: 'chess', label: 'Grandmaster' },
-  { id: 'gramophone', label: 'Jazz Horn' },
-  { id: 'rosa', label: 'Rosa' },
-  { id: 'monstera', label: 'Monstera' },
   { id: 'crane', label: 'Origami' },
-  { id: 'dusk', label: 'Twilight Hills' },
-  { id: 'vinyl', label: 'Vinyl & Arch' },
-  { id: 'botanical', label: 'Botanical' },
   { id: 'notes', label: 'Atelier' },
-  { id: 'pines', label: 'Pine Horizon' },
-  { id: 'coast', label: 'Coastal' },
   { id: 'cinema', label: 'Cinema' },
   { id: 'nocturne', label: 'Nocturne' },
   { id: 'monarch', label: 'Monarch' },
@@ -169,6 +188,7 @@ const LEGACY_PATTERN_MAP: Record<string, CardPatternId> = {
   waves: 'coast',
   cherish: 'amour',
   joy: 'none',
+  chess: 'none',
 };
 
 const LEGACY_TINT_MAP: Record<string, CardTintId> = {
