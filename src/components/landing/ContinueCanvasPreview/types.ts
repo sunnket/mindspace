@@ -4,6 +4,7 @@ import type {
   ConnectionData,
   DrawingStroke,
   HeroPinSpot,
+  HeroWallpaper,
 } from '@/lib/db';
 
 export interface ContinueCanvasPreviewProps {
@@ -14,8 +15,10 @@ export interface ContinueCanvasPreviewProps {
   camera?: { x: number; y: number; zoom: number };
   background?: CanvasBackground;
   heroPin?: HeroPinSpot | null;
-  onOpenCanvas: () => void;
+  heroWallpaper?: HeroWallpaper | null;
+  extraGalleryUrls?: string[];
   onPinChange?: (pin: HeroPinSpot | null) => void;
+  onWallpaperChange?: (wallpaper: HeroWallpaper | null) => void;
 }
 
 export interface PreviewBlockProps {
@@ -32,10 +35,14 @@ export interface PreviewControlsProps {
   zoom: number;
   pinnedSpot: HeroPinSpot | null;
   isAtPin: boolean;
+  wallpaper: HeroWallpaper | null;
+  extraGalleryUrls?: string[];
+  galleryOpen: boolean;
+  onGalleryOpenChange: (open: boolean) => void;
+  onWallpaperSelect: (next: HeroWallpaper | null) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onPinCurrent: () => void;
   onUnpin: () => void;
   onGoToPin: () => void;
-  onOpenCanvas: () => void;
 }

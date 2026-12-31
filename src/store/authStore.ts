@@ -264,6 +264,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await clearAll();
       const { clearAllLocalHeroPins } = await import('@/lib/heroPin');
       clearAllLocalHeroPins();
+      const { clearAllLocalHeroWallpapers } = await import('@/lib/heroWallpaper');
+      clearAllLocalHeroWallpapers();
       const { useChatStore } = await import('@/store/chatStore');
       useChatStore.getState().reset();
       set({ session: null, user: null, loading: false });

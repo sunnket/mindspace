@@ -10,6 +10,7 @@ import {
   ConnectionData,
   DrawingStroke,
   HeroPinSpot,
+  HeroWallpaper,
   getAllObjects,
   getAllStrokes,
   getAllConnections,
@@ -826,7 +827,7 @@ export default function LandingPage() {
                   aria-label="Search canvases and card contents"
                   className="bg-transparent border-none outline-none text-[13px] w-full placeholder-[var(--text-muted)] text-[var(--text-primary)] font-medium"
                 />
-                {searchQuery ? (
+                {searchQuery && (
                   <>
                     {/* The count, live, in the box you are typing into. Waiting
                         for your eye to travel to the section heading below is a
@@ -852,10 +853,6 @@ export default function LandingPage() {
                       <Icon size={13}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></Icon>
                     </button>
                   </>
-                ) : (
-                  <kbd className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-bold text-[var(--text-tertiary)] bg-white/70 dark:bg-white/10 px-2 py-1 rounded-full border border-[var(--border)] select-none shrink-0">
-                    ⌘K
-                  </kbd>
                 )}
               </div>
               <AuthButton isInline={true} />
@@ -892,8 +889,6 @@ export default function LandingPage() {
                 >
                   <div className="clay-card rounded-[28px] grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-8 items-center relative overflow-hidden group" style={CONTINUE_CARD_PAD}>
                     <CardPatternLayer pattern={heroStyle.pattern} tint={heroStyle.tint} variant="hero" />
-                    {/* soft accent bloom */}
-                    <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(var(--accent-rgb),0.10),transparent_65%)] pointer-events-none" />
 
                     <div className="relative z-10 flex flex-col items-start gap-5 min-w-0">
                       <div className="flex flex-wrap items-center gap-3 w-full">
@@ -948,7 +943,7 @@ export default function LandingPage() {
                       </div>
                     </div>
 
-                    {/* Interactive live canvas preview (pan, zoom, and pin spot) */}
+                    {/* Interactive live canvas preview (pan, zoom, pin spot, and custom wallpaper gallery) */}
                     <div className="relative z-10 clay-inset w-full h-48 md:h-56 rounded-2xl overflow-hidden">
                       <ContinueCanvasPreview
                         key={continueWorkspace.id}
@@ -959,10 +954,18 @@ export default function LandingPage() {
                         camera={continueWorkspace.camera}
                         background={continueWorkspace.background}
                         heroPin={continueWorkspace.heroPin}
-                        onOpenCanvas={() => router.push(`/canvas?id=${continueWorkspace.id}`)}
+                        heroWallpaper={continueWorkspace.heroWallpaper}
+                        extraGalleryUrls={workspaces
+                          .map((w) => w.heroWallpaper?.url)
+                          .filter((u): u is string => Boolean(u))}
                         onPinChange={(pin: HeroPinSpot | null) => {
                           setWorkspaces((prev) =>
                             prev.map((w) => (w.id === continueWorkspace.id ? { ...w, heroPin: pin } : w))
+                          );
+                        }}
+                        onWallpaperChange={(wp: HeroWallpaper | null) => {
+                          setWorkspaces((prev) =>
+                            prev.map((w) => (w.id === continueWorkspace.id ? { ...w, heroWallpaper: wp } : w))
                           );
                         }}
                       />

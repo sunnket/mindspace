@@ -13,6 +13,28 @@
   cursor: grabbing;
 }
 
+.viewportCoverOnly {
+  cursor: default;
+}
+
+.wallpaperImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wallpaperScrim {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .dotGrid {
   position: absolute;
   inset: 0;
@@ -109,7 +131,8 @@
 
 .viewport:hover .hudLayer,
 .viewportPanning .hudLayer,
-.viewport:focus-within .hudLayer {
+.viewport:focus-within .hudLayer,
+.hudLayerPinnedOpen {
   opacity: 1;
 }
 
@@ -142,9 +165,11 @@
 .viewport:hover .topLeftHud,
 .viewportPanning .topLeftHud,
 .viewport:focus-within .topLeftHud,
+.hudLayerPinnedOpen .topLeftHud,
 .viewport:hover .bottomHud,
 .viewportPanning .bottomHud,
-.viewport:focus-within .bottomHud {
+.viewport:focus-within .bottomHud,
+.hudLayerPinnedOpen .bottomHud {
   transform: translateY(0);
 }
 
@@ -201,7 +226,8 @@
 
 .viewport:hover .controlGroup,
 .viewportPanning .controlGroup,
-.viewport:focus-within .controlGroup {
+.viewport:focus-within .controlGroup,
+.hudLayerPinnedOpen .controlGroup {
   pointer-events: auto;
 }
 
@@ -315,4 +341,207 @@
 .blockPin {
   border-radius: 9999px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Custom Wallpaper Gallery Popover */
+.hiddenFileInput {
+  display: none;
+}
+
+.galleryPortal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 440;
+  will-change: transform;
+}
+
+.galleryPopover {
+  width: min(272px, calc(100vw - 20px));
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 18px;
+  background: #1a1b1e;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.68),
+    0 4px 14px rgba(0, 0, 0, 0.42);
+  color: #f4efe8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.galleryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.galleryTitle {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.uploadPillBtn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.uploadPillBtn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.emptyGalleryDrop {
+  width: 100%;
+  padding: 18px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+
+.emptyGalleryDrop:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.galleryGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.galleryThumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: transform 130ms ease-out, border-color 130ms ease-out;
+}
+
+.galleryThumb:hover {
+  transform: scale(1.03);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.galleryThumbActive {
+  border-color: #ffffff;
+}
+
+.galleryThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.galleryThumbRemove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.68);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 130ms ease-out, background-color 130ms ease-out;
+}
+
+.galleryThumb:hover .galleryThumbRemove {
+  opacity: 1;
+}
+
+.galleryThumbRemove:hover {
+  background: rgba(214, 73, 62, 0.92);
+}
+
+.galleryFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.modeSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.modeOpt {
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.modeOptActive {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.clearWallpaperBtn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.clearWallpaperBtn:hover {
+  color: #ff8a80;
+  background: rgba(255, 138, 128, 0.1);
 }
