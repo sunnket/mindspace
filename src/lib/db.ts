@@ -365,6 +365,7 @@ export async function saveCanvasState(state: CanvasState): Promise<void> {
     ...existing,
     ...state,
     themeColor: state.themeColor ?? existing?.themeColor,
+    heroPin: state.heroPin !== undefined ? state.heroPin : existing?.heroPin,
     category: state.category ?? existing?.category,
     isFavorite: state.isFavorite ?? existing?.isFavorite,
     archived: state.archived ?? existing?.archived,

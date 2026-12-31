@@ -40,7 +40,7 @@ import {
 } from '@/lib/cardPatterns';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
 import CardStylePopover from '@/components/ui/CardStylePopover';
-import { supabase } from '@/lib/supabaseClient';
+import { syncCanvasMetaToCloud } from '@/lib/syncService';
 import { CanvasBlueprint, CanvasCardPreview, Highlight } from './CanvasPreview';
 import ContinueCanvasPreview from './ContinueCanvasPreview';
 import { searchCanvases, type Scored } from '@/lib/canvasSearch';
@@ -493,11 +493,7 @@ export default function LandingPage() {
     setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? { ...w, themeColor: encoded } : w)));
     await updateCanvasTheme(ws.id, encoded);
     if (authUser) {
-      void supabase
-        .from('canvases')
-        .update({ theme_color: encoded, last_modified: Date.now() })
-        .eq('id', ws.id)
-        .eq('user_id', authUser.id);
+      void syncCanvasMetaToCloud(ws.id);
     }
   };
 
@@ -895,12 +891,12 @@ export default function LandingPage() {
 
                     <div className="relative z-10 flex flex-col items-start gap-5 min-w-0">
                       <div className="flex flex-wrap items-center gap-3 w-full">
-                        <span className="inline-flex items-center gap-2 text-[10px] text-[var(--accent)] uppercase font-extrabold tracking-[0.18em]">
+                        <span className="inline-flex items-center gap-2 text-[10px] text-white uppercase font-extrabold tracking-[0.18em]">
                           <span className="relative flex w-2 h-2">
-                            {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-[var(--accent)] opacity-60 animate-ping" />}
-                            <span className="relative inline-flex w-2 h-2 rounded-full bg-[var(--accent)]" />
+                            {!reducedMotion && <span className="absolute inline-flex w-full h-full rounded-full bg-white opacity-60 animate-ping" />}
+                            <span className="relative inline-flex w-2 h-2 rounded-full bg-white" />
                           </span>
-                          Continue where you left off
+                          Where you left off
                         </span>
                       </div>
 

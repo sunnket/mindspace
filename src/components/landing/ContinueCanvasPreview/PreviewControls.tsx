@@ -20,10 +20,10 @@ export default function PreviewControls({
   onOpenCanvas,
 }: PreviewControlsProps) {
   const zoomPct = Math.round(zoom * 100);
-  const pinLabel = !pinnedSpot ? 'Pin spot' : isAtPin ? 'Pinned' : 'Update pin';
+  const pinLabel = !pinnedSpot ? 'Pin spot' : isAtPin ? 'Pinned' : 'Pin here';
 
   return (
-    <>
+    <div className={styles.hudLayer}>
       <div className={styles.topLeftHud}>
         {pinnedSpot ? (
           <button
@@ -80,21 +80,28 @@ export default function PreviewControls({
         <div className={styles.controlGroup} onPointerDown={stopEvt}>
           <button
             type="button"
-            onClick={isAtPin ? onUnpin : onPinCurrent}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isAtPin) {
+                onUnpin();
+              } else {
+                onPinCurrent();
+              }
+            }}
             title={
               !pinnedSpot
                 ? 'Pin this exact spot as your Continue view'
                 : isAtPin
-                  ? 'Unpin this spot'
-                  : 'Move your pinned spot here'
+                  ? 'Click to unpin this spot'
+                  : 'Pin this new spot'
             }
-            className={`${styles.pillBtn} ${pinnedSpot ? styles.pillBtnActive : ''}`}
+            className={`${styles.pillBtn} ${isAtPin ? styles.pillBtnActive : ''}`}
           >
             <svg
               width="11"
               height="11"
               viewBox="0 0 24 24"
-              fill={pinnedSpot ? 'currentColor' : 'none'}
+              fill={isAtPin ? 'currentColor' : 'none'}
               stroke="currentColor"
               strokeWidth="2.1"
               strokeLinecap="round"
@@ -107,10 +114,13 @@ export default function PreviewControls({
             <span>{pinLabel}</span>
           </button>
 
-          {pinnedSpot && !isAtPin && (
+          {pinnedSpot && (
             <button
               type="button"
-              onClick={onUnpin}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUnpin();
+              }}
               title="Remove pin"
               aria-label="Remove pinned spot"
               className={styles.iconBtn}
@@ -126,7 +136,10 @@ export default function PreviewControls({
 
           <button
             type="button"
-            onClick={onOpenCanvas}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenCanvas();
+            }}
             title="Open canvas"
             className={styles.pillBtn}
           >
@@ -138,6 +151,6 @@ export default function PreviewControls({
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

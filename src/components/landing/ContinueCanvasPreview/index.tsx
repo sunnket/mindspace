@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_BACKGROUND, isDarkColor, paperColor } from '@/lib/canvasTheme';
+import {
+  DEFAULT_BACKGROUND,
+  deriveThemeVars,
+  isDarkColor,
+  paperColor,
+} from '@/lib/canvasTheme';
 import type { HeroPinSpot } from '@/lib/db';
 import {
   PREVIEW_MAX_ZOOM,
@@ -9,6 +14,7 @@ import {
   computeInitialPreviewView,
   getStoredHeroPin,
   isSamePinSpot,
+  normalizePinSpot,
   saveStoredHeroPin,
 } from '@/lib/heroPin';
 import { toast } from '@/store/toastStore';
@@ -37,13 +43,19 @@ export default function ContinueCanvasPreview({
   onPinChange,
 }: ContinueCanvasPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 420, height: 224 });
+  const worldRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const [size, setSize] = useState({ width: 460, height: 224 });
+  const sizeRef = useRef(size);
+
   const [pinnedSpot, setPinnedSpot] = useState<HeroPinSpot | null>(() =>
     getStoredHeroPin(canvasId, heroPin)
   );
   const [view, setView] = useState<HeroPinSpot>(() =>
-    computeInitialPreviewView(camera, objects, getStoredHeroPin(canvasId, heroPin), 420, 224)
+    computeInitialPreviewView(camera, objects, getStoredHeroPin(canvasId, heroPin), 460, 224)
   );
+  const viewRef = useRef<HeroPinSpot>(view);
   const [isPanning, setIsPanning] = useState(false);
 
   const dragRef = useRef<{
@@ -53,10 +65,28 @@ export default function ContinueCanvasPreview({
     originWorldX: number;
     originWorldY: number;
   } | null>(null);
-  const viewRef = useRef<HeroPinSpot>(view);
-  useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
+
+  const paintTransform = useCallback((spot: HeroPinSpot, w: number, h: number) => {
+    const tx = w / 2 - spot.x * spot.zoom;
+    const ty = h / 2 - spot.y * spot.zoom;
+    if (worldRef.current) {
+      worldRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${spot.zoom})`;
+    }
+    if (gridRef.current) {
+      const gap = Math.max(12, Math.round(28 * spot.zoom));
+      gridRef.current.style.backgroundSize = `${gap}px ${gap}px`;
+      gridRef.current.style.backgroundPosition = `${tx % gap}px ${ty % gap}px`;
+    }
+  }, []);
+
+  const commitSpot = useCallback(
+    (next: HeroPinSpot) => {
+      viewRef.current = next;
+      paintTransform(next, sizeRef.current.width, sizeRef.current.height);
+      setView(next);
+    },
+    [paintTransform]
+  );
 
   // Measure container accurately for centering math
   useEffect(() => {
@@ -65,14 +95,17 @@ export default function ContinueCanvasPreview({
     const sync = () => {
       const rect = node.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        setSize({ width: rect.width, height: rect.height });
+        const nextSize = { width: rect.width, height: rect.height };
+        sizeRef.current = nextSize;
+        setSize(nextSize);
+        paintTransform(viewRef.current, nextSize.width, nextSize.height);
       }
     };
     sync();
     const ro = new ResizeObserver(sync);
     ro.observe(node);
     return () => ro.disconnect();
-  }, []);
+  }, [paintTransform]);
 
   // Non-passive wheel listener so zooming inside the preview never scrolls the page
   useEffect(() => {
@@ -85,34 +118,31 @@ export default function ContinueCanvasPreview({
       const localX = e.clientX - rect.left;
       const localY = e.clientY - rect.top;
 
-      setView((curr) => {
-        const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
-        const nextZoom = clampZoom(curr.zoom * factor);
-        if (nextZoom === curr.zoom) return curr;
+      const curr = viewRef.current;
+      const factor = Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
+      const nextZoom = clampZoom(curr.zoom * factor);
+      if (nextZoom === curr.zoom) return;
 
-        // Keep the world point directly under the cursor fixed during zoom
-        const offsetFromCenterX = localX - rect.width / 2;
-        const offsetFromCenterY = localY - rect.height / 2;
-        const cursorWorldX = curr.x + offsetFromCenterX / curr.zoom;
-        const cursorWorldY = curr.y + offsetFromCenterY / curr.zoom;
+      const offsetFromCenterX = localX - rect.width / 2;
+      const offsetFromCenterY = localY - rect.height / 2;
+      const cursorWorldX = curr.x + offsetFromCenterX / curr.zoom;
+      const cursorWorldY = curr.y + offsetFromCenterY / curr.zoom;
 
-        return {
-          x: cursorWorldX - offsetFromCenterX / nextZoom,
-          y: cursorWorldY - offsetFromCenterY / nextZoom,
-          zoom: nextZoom,
-        };
+      commitSpot({
+        x: cursorWorldX - offsetFromCenterX / nextZoom,
+        y: cursorWorldY - offsetFromCenterY / nextZoom,
+        zoom: nextZoom,
       });
     };
 
     node.addEventListener('wheel', handleWheel, { passive: false });
     return () => node.removeEventListener('wheel', handleWheel);
-  }, []);
+  }, [commitSpot]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -123,60 +153,67 @@ export default function ContinueCanvasPreview({
     setIsPanning(true);
   }, []);
 
-  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    setView((curr) => ({
-      ...curr,
-      x: drag.originWorldX - dx / curr.zoom,
-      y: drag.originWorldY - dy / curr.zoom,
-    }));
-  }, []);
+  // Direct DOM panning at 60/120fps without React re-renders on every pointermove
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const curr = viewRef.current;
+      const next: HeroPinSpot = {
+        x: drag.originWorldX - (e.clientX - drag.startX) / curr.zoom,
+        y: drag.originWorldY - (e.clientY - drag.startY) / curr.zoom,
+        zoom: curr.zoom,
+      };
+      viewRef.current = next;
+      paintTransform(next, sizeRef.current.width, sizeRef.current.height);
+    },
+    [paintTransform]
+  );
 
   const endPan = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
     setIsPanning(false);
+    setView({ ...viewRef.current });
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
   }, []);
 
-  const handleZoomBy = useCallback((factor: number) => {
-    setView((curr) => ({ ...curr, zoom: clampZoom(curr.zoom * factor) }));
-  }, []);
+  const handleZoomBy = useCallback(
+    (factor: number) => {
+      const curr = viewRef.current;
+      commitSpot({ ...curr, zoom: clampZoom(curr.zoom * factor) });
+    },
+    [commitSpot]
+  );
 
   const handlePinCurrent = useCallback(async () => {
-    const spot: HeroPinSpot = {
-      x: viewRef.current.x,
-      y: viewRef.current.y,
-      zoom: viewRef.current.zoom,
-    };
+    const spot = normalizePinSpot(viewRef.current);
     setPinnedSpot(spot);
+    commitSpot(spot);
     onPinChange?.(spot);
     await saveStoredHeroPin(canvasId, spot);
-    toast.success('Pinned this spot on your Continue preview');
-  }, [canvasId, onPinChange]);
+    toast.success('Pinned this spot');
+  }, [canvasId, commitSpot, onPinChange]);
 
   const handleUnpin = useCallback(async () => {
     setPinnedSpot(null);
     onPinChange?.(null);
     await saveStoredHeroPin(canvasId, null);
-    setView(computeInitialPreviewView(camera, objects, null, size.width, size.height));
-    toast.info('Unpinned — showing where you left off');
-  }, [camera, canvasId, objects, onPinChange, size.height, size.width]);
+    toast.info('Pin removed');
+  }, [canvasId, onPinChange]);
 
   const handleGoToPin = useCallback(() => {
     if (!pinnedSpot) return;
-    setView(pinnedSpot);
-  }, [pinnedSpot]);
+    commitSpot(pinnedSpot);
+  }, [commitSpot, pinnedSpot]);
 
   const resolvedBg = background ?? DEFAULT_BACKGROUND;
   const boardPaperHex = useMemo(() => paperColor(resolvedBg), [resolvedBg]);
   const isDarkBoard = resolvedBg.dark ?? isDarkColor(boardPaperHex);
+  const themeVars = useMemo(() => deriveThemeVars(resolvedBg), [resolvedBg]);
 
   const sortedObjects = useMemo(
     () => [...objects].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
@@ -192,14 +229,24 @@ export default function ContinueCanvasPreview({
   const translateX = size.width / 2 - view.x * view.zoom;
   const translateY = size.height / 2 - view.y * view.zoom;
   const gridGap = Math.max(12, Math.round(28 * view.zoom));
-  const dotColor = isDarkBoard ? 'rgba(255,255,255,0.12)' : 'rgba(45,42,38,0.12)';
+  const dotColor = isDarkBoard ? 'rgba(255,255,255,0.12)' : 'rgba(45,42,38,0.14)';
   const isAtPin = isSamePinSpot(pinnedSpot, view);
+
+  const viewportStyle = useMemo(
+    () =>
+      ({
+        ...themeVars,
+        backgroundColor: boardPaperHex,
+      }) as React.CSSProperties,
+    [boardPaperHex, themeVars]
+  );
 
   return (
     <div
       ref={containerRef}
+      data-canvas-theme={isDarkBoard ? 'dark' : 'light'}
       className={`${styles.viewport} ${isPanning ? styles.viewportPanning : ''}`}
-      style={{ backgroundColor: boardPaperHex }}
+      style={viewportStyle}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endPan}
@@ -209,6 +256,7 @@ export default function ContinueCanvasPreview({
     >
       {/* Subtle canvas dot grid */}
       <div
+        ref={gridRef}
         className={styles.dotGrid}
         style={{
           backgroundImage: `radial-gradient(${dotColor} 1px, transparent 1px)`,
@@ -219,6 +267,7 @@ export default function ContinueCanvasPreview({
 
       {/* Live world contents */}
       <div
+        ref={worldRef}
         className={styles.world}
         style={{
           transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${view.zoom})`,
@@ -242,7 +291,7 @@ export default function ContinueCanvasPreview({
                   stroke={stroke}
                   strokeWidth="2"
                   fill="none"
-                  opacity="0.55"
+                  opacity="0.6"
                 />
               );
             })}
