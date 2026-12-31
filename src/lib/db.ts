@@ -104,6 +104,12 @@ export interface HeroPinSpot {
   zoom: number;
 }
 
+export interface HeroWallpaper {
+  url: string;
+  mode?: 'backdrop' | 'cover';
+  dim?: number;
+}
+
 export interface CanvasState {
   id: string;
   title?: string;
@@ -114,6 +120,8 @@ export interface CanvasState {
   checkpoint?: { x: number; y: number; zoom: number };
   /** Optional pinned viewport center + zoom for the Home "Continue" live preview. */
   heroPin?: HeroPinSpot | null;
+  /** Optional custom uploaded wallpaper for the Home "Continue" preview area. */
+  heroWallpaper?: HeroWallpaper | null;
   scenes?: Scene[];
   threads?: CommentThread[];
   /** Per-canvas Skill Set — standing rules the AI agent obeys in this canvas. */
@@ -343,6 +351,7 @@ export async function saveCanvasState(state: CanvasState): Promise<void> {
     ...state,
     themeColor: state.themeColor ?? existing?.themeColor,
     heroPin: state.heroPin !== undefined ? state.heroPin : existing?.heroPin,
+    heroWallpaper: state.heroWallpaper !== undefined ? state.heroWallpaper : existing?.heroWallpaper,
     category: state.category ?? existing?.category,
     isFavorite: state.isFavorite ?? existing?.isFavorite,
     archived: state.archived ?? existing?.archived,
@@ -399,6 +408,18 @@ export async function updateCanvasHeroPin(id: string, heroPin: HeroPinSpot | nul
   const state = await db.get('canvas', id);
   if (state) {
     state.heroPin = heroPin;
+    await db.put('canvas', state);
+  }
+}
+
+export async function updateCanvasHeroWallpaper(
+  id: string,
+  heroWallpaper: HeroWallpaper | null
+): Promise<void> {
+  const db = await getDB();
+  const state = await db.get('canvas', id);
+  if (state) {
+    state.heroWallpaper = heroWallpaper;
     await db.put('canvas', state);
   }
 }

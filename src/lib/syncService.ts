@@ -5,6 +5,7 @@ import {
   DrawingStroke,
   ConnectionData,
   HeroPinSpot,
+  HeroWallpaper,
   COLLAB_SESSION_ID_PREFIX,
 } from './db';
 import {
@@ -193,6 +194,8 @@ async function upsertCanvasRow(state: Partial<CanvasState>, canvasId: string, us
   const existing = await getCanvasState(canvasId);
   const resolvedHeroPin =
     state.heroPin !== undefined ? state.heroPin : (existing?.heroPin ?? null);
+  const resolvedHeroWallpaper =
+    state.heroWallpaper !== undefined ? state.heroWallpaper : (existing?.heroWallpaper ?? null);
 
   const base: Record<string, unknown> = {
     id: canvasId,
@@ -222,7 +225,14 @@ async function upsertCanvasRow(state: Partial<CanvasState>, canvasId: string, us
     ...withSky,
     hero_pin: resolvedHeroPin,
   };
-  let { error } = await supabase.from('canvases').upsert(withHeroPin);
+  const withHeroExtras = {
+    ...withHeroPin,
+    hero_wallpaper: resolvedHeroWallpaper,
+  };
+  let { error } = await supabase.from('canvases').upsert(withHeroExtras);
+  if (error) {
+    ({ error } = await supabase.from('canvases').upsert(withHeroPin));
+  }
   if (error) {
     ({ error } = await supabase.from('canvases').upsert(withSky));
   }
@@ -490,6 +500,7 @@ export async function pullCloudToLocal(userId: string): Promise<boolean> {
         camera: c.camera,
         checkpoint: c.checkpoint ?? local?.checkpoint ?? undefined,
         heroPin: (c.hero_pin as HeroPinSpot | null | undefined) ?? local?.heroPin ?? null,
+        heroWallpaper: (c.hero_wallpaper as HeroWallpaper | null | undefined) ?? local?.heroWallpaper ?? null,
         background: c.background ?? local?.background,
         scenes: c.scenes ?? local?.scenes ?? [],
         threads: c.threads ?? local?.threads ?? [],

@@ -7,7 +7,7 @@ import {
   isDarkColor,
   paperColor,
 } from '@/lib/canvasTheme';
-import type { HeroPinSpot } from '@/lib/db';
+import type { HeroPinSpot, HeroWallpaper } from '@/lib/db';
 import {
   PREVIEW_MAX_ZOOM,
   PREVIEW_MIN_ZOOM,
@@ -17,6 +17,10 @@ import {
   normalizePinSpot,
   saveStoredHeroPin,
 } from '@/lib/heroPin';
+import {
+  getStoredHeroWallpaper,
+  saveStoredHeroWallpaper,
+} from '@/lib/heroWallpaper';
 import { toast } from '@/store/toastStore';
 import PreviewBlock from './PreviewBlock';
 import PreviewControls from './PreviewControls';
@@ -39,8 +43,10 @@ export default function ContinueCanvasPreview({
   camera,
   background,
   heroPin,
-  onOpenCanvas,
+  heroWallpaper,
+  extraGalleryUrls,
   onPinChange,
+  onWallpaperChange,
 }: ContinueCanvasPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
@@ -52,11 +58,22 @@ export default function ContinueCanvasPreview({
   const [pinnedSpot, setPinnedSpot] = useState<HeroPinSpot | null>(() =>
     getStoredHeroPin(canvasId, heroPin)
   );
+  const [wallpaper, setWallpaper] = useState<HeroWallpaper | null>(() =>
+    getStoredHeroWallpaper(canvasId, heroWallpaper)
+  );
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
   const [view, setView] = useState<HeroPinSpot>(() =>
     computeInitialPreviewView(camera, objects, getStoredHeroPin(canvasId, heroPin), 460, 224)
   );
   const viewRef = useRef<HeroPinSpot>(view);
   const [isPanning, setIsPanning] = useState(false);
+
+  const coverOnly = wallpaper?.mode === 'cover';
+  const coverOnlyRef = useRef(coverOnly);
+  useEffect(() => {
+    coverOnlyRef.current = coverOnly;
+  }, [coverOnly]);
 
   const dragRef = useRef<{
     pointerId: number;
@@ -112,6 +129,7 @@ export default function ContinueCanvasPreview({
     const node = containerRef.current;
     if (!node) return;
     const handleWheel = (e: WheelEvent) => {
+      if (coverOnlyRef.current) return;
       e.preventDefault();
       e.stopPropagation();
       const rect = node.getBoundingClientRect();
@@ -140,7 +158,7 @@ export default function ContinueCanvasPreview({
   }, [commitSpot]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || coverOnlyRef.current) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -153,7 +171,6 @@ export default function ContinueCanvasPreview({
     setIsPanning(true);
   }, []);
 
-  // Direct DOM panning at 60/120fps without React re-renders on every pointermove
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       const drag = dragRef.current;
@@ -210,6 +227,15 @@ export default function ContinueCanvasPreview({
     commitSpot(pinnedSpot);
   }, [commitSpot, pinnedSpot]);
 
+  const handleWallpaperSelect = useCallback(
+    async (next: HeroWallpaper | null) => {
+      setWallpaper(next);
+      onWallpaperChange?.(next);
+      await saveStoredHeroWallpaper(canvasId, next);
+    },
+    [canvasId, onWallpaperChange]
+  );
+
   const resolvedBg = background ?? DEFAULT_BACKGROUND;
   const boardPaperHex = useMemo(() => paperColor(resolvedBg), [resolvedBg]);
   const isDarkBoard = resolvedBg.dark ?? isDarkColor(boardPaperHex);
@@ -245,7 +271,7 @@ export default function ContinueCanvasPreview({
     <div
       ref={containerRef}
       data-canvas-theme={isDarkBoard ? 'dark' : 'light'}
-      className={`${styles.viewport} ${isPanning ? styles.viewportPanning : ''}`}
+      className={`${styles.viewport} ${isPanning ? styles.viewportPanning : ''} ${coverOnly ? styles.viewportCoverOnly : ''}`}
       style={viewportStyle}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -254,63 +280,82 @@ export default function ContinueCanvasPreview({
       role="region"
       aria-label="Live canvas preview — drag to pan, scroll to zoom"
     >
-      {/* Subtle canvas dot grid */}
-      <div
-        ref={gridRef}
-        className={styles.dotGrid}
-        style={{
-          backgroundImage: `radial-gradient(${dotColor} 1px, transparent 1px)`,
-          backgroundSize: `${gridGap}px ${gridGap}px`,
-          backgroundPosition: `${translateX % gridGap}px ${translateY % gridGap}px`,
-        }}
-      />
+      {/* Custom uploaded wallpaper for this preview area */}
+      {wallpaper && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={wallpaper.url} alt="" className={styles.wallpaperImg} />
+          {!coverOnly && (
+            <div
+              className={styles.wallpaperScrim}
+              style={{ opacity: wallpaper.dim ?? 0.24 }}
+              aria-hidden="true"
+            />
+          )}
+        </>
+      )}
+
+      {/* Subtle canvas dot grid (hidden when a custom wallpaper is active) */}
+      {!wallpaper && (
+        <div
+          ref={gridRef}
+          className={styles.dotGrid}
+          style={{
+            backgroundImage: `radial-gradient(${dotColor} 1px, transparent 1px)`,
+            backgroundSize: `${gridGap}px ${gridGap}px`,
+            backgroundPosition: `${translateX % gridGap}px ${translateY % gridGap}px`,
+          }}
+        />
+      )}
 
       {/* Live world contents */}
-      <div
-        ref={worldRef}
-        className={styles.world}
-        style={{
-          transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${view.zoom})`,
-        }}
-      >
-        {connections.length > 0 && (
-          <svg className={styles.connectionsSvg} width="1" height="1" aria-hidden="true">
-            {connections.map((conn) => {
-              const from = objectById.get(conn.fromId);
-              const to = objectById.get(conn.toId);
-              if (!from || !to) return null;
-              const fx = from.x + from.width / 2;
-              const fy = from.y + from.height / 2;
-              const tx = to.x + to.width / 2;
-              const ty = to.y + to.height / 2;
-              const stroke = (conn.style?.color as string) || 'var(--accent)';
-              return (
-                <path
-                  key={conn.id}
-                  d={`M ${fx} ${fy} Q ${(fx + tx) / 2} ${(fy + ty) / 2 - 24} ${tx} ${ty}`}
-                  stroke={stroke}
-                  strokeWidth="2"
-                  fill="none"
-                  opacity="0.6"
-                />
-              );
-            })}
-          </svg>
-        )}
+      {!coverOnly && (
+        <div
+          ref={worldRef}
+          className={styles.world}
+          style={{
+            transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${view.zoom})`,
+          }}
+        >
+          {connections.length > 0 && (
+            <svg className={styles.connectionsSvg} width="1" height="1" aria-hidden="true">
+              {connections.map((conn) => {
+                const from = objectById.get(conn.fromId);
+                const to = objectById.get(conn.toId);
+                if (!from || !to) return null;
+                const fx = from.x + from.width / 2;
+                const fy = from.y + from.height / 2;
+                const tx = to.x + to.width / 2;
+                const ty = to.y + to.height / 2;
+                const stroke = (conn.style?.color as string) || 'var(--accent)';
+                return (
+                  <path
+                    key={conn.id}
+                    d={`M ${fx} ${fy} Q ${(fx + tx) / 2} ${(fy + ty) / 2 - 24} ${tx} ${ty}`}
+                    stroke={stroke}
+                    strokeWidth="2"
+                    fill="none"
+                    opacity="0.6"
+                  />
+                );
+              })}
+            </svg>
+          )}
 
-        <PreviewStrokes strokes={strokes} />
+          <PreviewStrokes strokes={strokes} />
 
-        {sortedObjects.map((obj) => (
-          <PreviewBlock
-            key={obj.id}
-            obj={obj}
-            isDarkBoard={isDarkBoard}
-            boardPaperHex={boardPaperHex}
-          />
-        ))}
-      </div>
+          {sortedObjects.map((obj) => (
+            <PreviewBlock
+              key={obj.id}
+              obj={obj}
+              isDarkBoard={isDarkBoard}
+              boardPaperHex={boardPaperHex}
+            />
+          ))}
+        </div>
+      )}
 
-      {objects.length === 0 && strokes.length === 0 && (
+      {!coverOnly && !wallpaper && objects.length === 0 && strokes.length === 0 && (
         <div className={styles.emptyState}>
           <span className={styles.emptyLabel}>Empty canvas</span>
         </div>
@@ -326,12 +371,16 @@ export default function ContinueCanvasPreview({
         zoom={view.zoom}
         pinnedSpot={pinnedSpot}
         isAtPin={isAtPin}
+        wallpaper={wallpaper}
+        extraGalleryUrls={extraGalleryUrls}
+        galleryOpen={galleryOpen}
+        onGalleryOpenChange={setGalleryOpen}
+        onWallpaperSelect={(next) => void handleWallpaperSelect(next)}
         onZoomIn={() => handleZoomBy(ZOOM_BUTTON_STEP)}
         onZoomOut={() => handleZoomBy(1 / ZOOM_BUTTON_STEP)}
         onPinCurrent={() => void handlePinCurrent()}
         onUnpin={() => void handleUnpin()}
         onGoToPin={handleGoToPin}
-        onOpenCanvas={onOpenCanvas}
       />
     </div>
   );

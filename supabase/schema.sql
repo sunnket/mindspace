@@ -18,6 +18,7 @@ create table if not exists public.canvases (
   camera        jsonb,
   checkpoint    jsonb,
   hero_pin      jsonb,
+  hero_wallpaper jsonb,
   scenes        jsonb default '[]'::jsonb,
   threads       jsonb default '[]'::jsonb,
   background    jsonb,
@@ -38,6 +39,7 @@ alter table public.canvases add column if not exists skillset    jsonb;
 alter table public.canvases add column if not exists sky         jsonb default '{}'::jsonb;
 alter table public.canvases add column if not exists checkpoint  jsonb;
 alter table public.canvases add column if not exists hero_pin    jsonb;
+alter table public.canvases add column if not exists hero_wallpaper jsonb;
 alter table public.canvases add column if not exists category    text;
 alter table public.canvases add column if not exists is_favorite boolean default false;
 alter table public.canvases add column if not exists archived    boolean default false;
