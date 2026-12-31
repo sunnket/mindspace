@@ -132,22 +132,6 @@ function renderFeather(thumb: boolean): React.ReactElement {
   );
 }
 
-function renderChess(thumb: boolean): React.ReactElement {
-  return wrapSvg(
-    <>
-      {thumb && <rect width="160" height="160" fill="#222024" />}
-      <g fill="#D8C3A5" opacity={op(thumb, 0.94, 0.66)}>
-        <rect x="74" y="138" width="52" height="8" rx="3" />
-        <path d="M80 136 L88 86 H112 L120 136 Z" />
-        <rect x="83" y="78" width="34" height="6" rx="2" />
-        <path d="M86 76 L80 60 L94 68 L100 56 L106 68 L120 60 L114 76 Z" />
-        <line x1="100" y1="42" x2="100" y2="54" stroke="#D8C3A5" strokeWidth="2.6" strokeLinecap="round" />
-        <line x1="94" y1="47" x2="106" y2="47" stroke="#D8C3A5" strokeWidth="2.6" strokeLinecap="round" />
-      </g>
-    </>
-  );
-}
-
 function renderGramophone(thumb: boolean): React.ReactElement {
   return wrapSvg(
     <>
@@ -170,7 +154,6 @@ export const ATELIER_CLASSIC_SCENES: Record<AtelierClassicSceneId, (thumb: boole
   cathedral: renderCathedral,
   hourglass: renderHourglass,
   feather: renderFeather,
-  chess: renderChess,
   gramophone: renderGramophone,
 };
 
