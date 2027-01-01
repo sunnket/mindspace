@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import BrandLogo from '@/components/ui/BrandLogo';
 
 export default function DocsPage() {
   return (
@@ -8,8 +9,8 @@ export default function DocsPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-5 bg-[var(--bg-primary)]/80 backdrop-blur-md border-b border-[var(--border)]">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-light)] flex items-center justify-center text-white text-sm font-semibold shadow-md">
-              C
+            <div className="w-8 h-8 rounded-xl clay-inset flex items-center justify-center text-[var(--accent)] shadow-sm">
+              <BrandLogo size={19} />
             </div>
             <Link href="/" className="text-base font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors">
               Canvabrains

@@ -12,6 +12,7 @@ import {
 } from '@/lib/authErrors';
 import AuthAlert from './AuthAlert';
 import PasswordField from './PasswordField';
+import BrandLogo from '@/components/ui/BrandLogo';
 import type { AuthModalMode, AuthModalProps } from './types';
 
 function getHeaderCopy(mode: AuthModalMode): { title: string; subtitle: string } {
@@ -233,10 +234,8 @@ function AuthModal({ isOpen, onClose, initialMode = 'signin', initialError }: Au
             </button>
 
             <div className="relative mb-5 flex flex-col items-center gap-3 text-center">
-              <div className="clay-inset flex h-14 w-14 items-center justify-center rounded-2xl" aria-hidden="true">
-                <span className="font-['Bebas_Neue',sans-serif] text-[30px] leading-none text-[var(--accent)]">
-                  c
-                </span>
+              <div className="clay-inset flex h-14 w-14 items-center justify-center rounded-2xl text-[var(--accent)]" aria-hidden="true">
+                <BrandLogo size={30} />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="font-['Bebas_Neue',sans-serif] text-[13px] font-light leading-none tracking-tight text-[var(--text-tertiary)]">

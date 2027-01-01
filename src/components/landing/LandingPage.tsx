@@ -23,6 +23,7 @@ import {
 } from '@/lib/db';
 import { useRouter } from 'next/navigation';
 import AuthButton from '@/components/ui/AuthButton';
+import BrandLogo from '@/components/ui/BrandLogo';
 import ChatPanel from '@/components/chat/ChatPanel';
 import { useChatUnreadTotal } from '@/store/chatStore';
 import { useAuthStore } from '@/store/authStore';
@@ -790,11 +791,9 @@ export default function LandingPage() {
           {/* Header */}
           <header className="landing-header flex flex-col lg:flex-row lg:justify-between lg:items-end gap-6 w-full">
             <div className="min-w-0 flex items-center gap-3.5">
-              {/* Wordmark — Bebas Neue, settled on after trying the font list. */}
-              <div className="w-12 h-12 rounded-2xl clay-inset flex items-center justify-center shrink-0" aria-hidden="true">
-                <span className="text-[var(--accent)] text-[26px] leading-none" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
-                  c
-                </span>
+              {/* Brand mark + Wordmark */}
+              <div className="w-12 h-12 rounded-2xl clay-inset flex items-center justify-center shrink-0 text-[var(--accent)]" aria-hidden="true">
+                <BrandLogo size={26} />
               </div>
               <div className="min-w-0 flex flex-col gap-1.5">
                 <h1

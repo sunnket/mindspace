@@ -43,13 +43,15 @@ function Wordmark() {
           alignItems: 'center',
           justifyContent: 'center',
           background: 'rgba(201, 123, 75, 0.14)',
-          color: '#C97B4B',
-          fontFamily: "'Bebas Neue', 'Outfit', sans-serif",
-          fontSize: 19,
-          lineHeight: 1,
+          color: '#D89A6E',
         }}
       >
-        c
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M22.8 9.6A9.5 9.5 0 1 0 22.8 22.4" stroke="#D89A6E" strokeWidth="2.35" strokeLinecap="round" />
+          <circle cx="23.2" cy="9.4" r="2.35" fill="#D89A6E" />
+          <circle cx="17.5" cy="16" r="2.15" fill="#D89A6E" fillOpacity="0.9" />
+          <line x1="21.7" y1="11.1" x2="18.8" y2="14.4" stroke="#D89A6E" strokeWidth="1.65" strokeLinecap="round" strokeOpacity="0.72" />
+        </svg>
       </div>
       <span
         style={{
