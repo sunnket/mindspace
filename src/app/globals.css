@@ -1008,6 +1008,50 @@ html, body {
     var(--bg-primary);
 }
 
+.landing-open-pill {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.025em;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    transform 120ms ease-out;
+}
+
+.landing-open-pill:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.landing-open-pill:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.35);
+  outline-offset: 2px;
+}
+
+:root[data-canvas-theme="light"] .landing-open-pill {
+  border-color: rgba(45, 42, 38, 0.16);
+  background: rgba(45, 42, 38, 0.04);
+  color: rgba(45, 42, 38, 0.82);
+}
+
+:root[data-canvas-theme="light"] .landing-open-pill:hover {
+  border-color: rgba(45, 42, 38, 0.28);
+  background: rgba(45, 42, 38, 0.08);
+  color: #2d2a26;
+}
+
 /* Smooth transitions */
 .transition-smooth {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);

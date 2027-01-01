@@ -37,7 +37,6 @@ import {
 import {
   decodeCardStyle,
   encodeCardStyle,
-  getCardTintMeta,
   type ResolvedCardStyle,
 } from '@/lib/cardPatterns';
 import CardPatternLayer from '@/components/ui/CardPatternLayer';
@@ -873,11 +872,6 @@ export default function LandingPage() {
           <AnimatePresence mode="popLayout">
             {!isLoading && activeSidebarTab === 'home' && continueWorkspace && !searchQuery && (() => {
               const heroStyle = decodeCardStyle(continueWorkspace.themeColor, continueWorkspace.title);
-              const heroTintMeta = heroStyle.tint !== 'theme' ? getCardTintMeta(heroStyle.tint) : null;
-              const isDarkHome = getHomeThemePreset(homeThemeId).dark !== false;
-              const heroPillAccent = heroTintMeta
-                ? (isDarkHome ? heroTintMeta.lightHex : heroTintMeta.darkHex)
-                : null;
               return (
                 <motion.section
                   key="continue"
@@ -926,12 +920,7 @@ export default function LandingPage() {
                           whileHover={{ y: -1 }}
                           whileTap={{ scale: 0.97 }}
                           transition={spring}
-                          style={
-                            heroPillAccent
-                              ? ({ '--accent': heroPillAccent } as React.CSSProperties)
-                              : undefined
-                          }
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] hover:bg-[var(--accent)]/25 border border-[var(--accent)]/25 text-xs font-extrabold tracking-wide cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 shadow-sm"
+                          className="landing-open-pill"
                         >
                           Open canvas {ICONS.arrowRight}
                         </motion.button>
