@@ -33,17 +33,10 @@ export const metadata: Metadata = {
   applicationName: "canvabrains",
   keywords: ["infinite canvas", "thinking space", "creative tool", "drawing", "notes", "spatial thinking"],
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Canvabrains" },
-  /* The install manifest (app/manifest.ts). Declared here rather than as a raw
-     <link> so Next resolves it against metadataBase like everything else. */
+  /* The install manifest (app/manifest.ts). Tab & Apple icons come directly
+     from app/icon.svg and app/apple-icon.tsx with content-hashed URLs so
+     browsers never cling to a stale cached /favicon.ico. */
   manifest: "/manifest.webmanifest",
-  icons: {
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-    ],
-    apple: "/apple-touch-icon.png",
-  },
   openGraph: {
     type: "website",
     siteName: "canvabrains",
