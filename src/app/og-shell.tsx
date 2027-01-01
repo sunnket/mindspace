@@ -32,7 +32,6 @@ const DOT_ROWS = 24;
 /** The "c" mark, drawn as an arc so it needs no font — same geometry as the
  *  installed app icon in public/icon-512.png. */
 export function Mark({ size = 76 }: { size?: number }) {
-  const stroke = size * 0.125;
   return (
     <div
       style={{
@@ -42,16 +41,29 @@ export function Mark({ size = 76 }: { size?: number }) {
         width: size,
         height: size,
         borderRadius: size * 0.28,
-        background: ACCENT,
+        background: 'rgba(216, 154, 110, 0.14)',
+        border: '1.5px solid rgba(216, 154, 110, 0.28)',
       }}
     >
-      <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 100 100">
+      <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 32 32" fill="none">
         <path
-          d="M 87 26 A 40 40 0 1 0 87 74"
+          d="M 22.8 9.6 A 9.5 9.5 0 1 0 22.8 22.4"
           fill="none"
-          stroke={INK}
-          strokeWidth={(stroke / size) * 100 * 1.6}
+          stroke="#D89A6E"
+          strokeWidth="2.4"
           strokeLinecap="round"
+        />
+        <circle cx="23.2" cy="9.4" r="2.35" fill="#D89A6E" />
+        <circle cx="17.5" cy="16" r="2.15" fill="#D89A6E" fillOpacity={0.9} />
+        <line
+          x1="21.7"
+          y1="11.1"
+          x2="18.8"
+          y2="14.4"
+          stroke="#D89A6E"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeOpacity={0.72}
         />
       </svg>
     </div>
